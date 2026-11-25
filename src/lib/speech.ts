@@ -59,7 +59,11 @@ export function speak(text: string, opts: { slow?: boolean; lang?: string } = {}
   synth.speak(utterance(text, synth, opts.slow ? 0.55 : 0.95, opts.lang));
 }
 
-export type PlaybackMode = "normal" | "paused";
+export type PlaybackMode = "normal" | "paused" | "ultraSlow";
+
+/** Ultra-slow ("câmera lenta") settings: very slow rate and a clear silence between words. */
+export const ULTRA_SLOW_RATE = 0.4;
+export const ULTRA_SLOW_PAUSE_MS = 700;
 
 /** Speak immediately from the click handler and report the active word for visual karaoke. */
 export function speakGuided(text: string, opts: {
@@ -99,13 +103,14 @@ export function speakGuided(text: string, opts: {
   synth.resume();
   if (!words.length) { finish(); return stop; }
 
-  if (opts.mode === "paused") {
+  if (opts.mode === "paused" || opts.mode === "ultraSlow") {
+    const ultra = opts.mode === "ultraSlow";
     let index = 0;
     const nextWord = () => {
       if (!active() || index >= words.length) { finish(); return; }
       opts.onWord(index);
-      const u = utterance(words[index]!, synth, 0.72);
-      u.onend = () => { index++; later(nextWord, 140); };
+      const u = utterance(words[index]!, synth, ultra ? ULTRA_SLOW_RATE : 0.72);
+      u.onend = () => { index++; later(nextWord, ultra ? ULTRA_SLOW_PAUSE_MS : 140); };
       u.onerror = finish;
       synth.speak(u);
     };

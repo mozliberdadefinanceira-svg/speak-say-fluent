@@ -1,7 +1,8 @@
 export type PronunciationToken = { text: string; guide: string };
 
 /**
- * Friendly Portuguese approximations, not IPA. They are a reading aid; the
+ * Friendly Portuguese approximations, not IPA. Rule: English aspirated H is always
+ * written "h", never "r"; "r" appears only where English has a real R sound. They are a reading aid; the
  * American English audio remains the model learners should copy.
  */
 const GUIDES: Record<string, string> = {
@@ -18,9 +19,9 @@ const GUIDES: Record<string, string> = {
   finish: "fí-nich", first: "fârst", five: "fáiv", flight: "fláit", for: "fôr", four: "fôr",
   friday: "frái-dêi", friend: "frénd", from: "frâm", fun: "fân",
   go: "gôu", going: "gôu-in", good: "gúd", goodbye: "gud-bái", goodnight: "gud-náit", guess: "gués",
-  had: "réd", have: "rév", he: "ri", headache: "ré-dêik", hello: "Rélou", help: "rélp", her: "râr",
-  here: "rír", hi: "Rái", home: "róum", hospital: "rós-pi-tâl", hot: "rót", house: "ráus", how: "ráu",
-  hungry: "rân-gri", hurts: "rârts", i: "ai", in: "in", interview: "ín-târ-viu", is: "iz", it: "it",
+  had: "héd", have: "hév", he: "hi", headache: "hé-dêik", hello: "Hélou", help: "hélp", her: "hâr",
+  here: "hír", hi: "Hái", home: "hóum", hospital: "hós-pi-tâl", hot: "hót", house: "háus", how: "háu",
+  hungry: "hân-gri", hurts: "hârts", i: "ai", in: "in", interview: "ín-târ-viu", is: "iz", it: "it",
   "it's": "its", just: "djâst", key: "ki", kitchen: "kí-tchên",
   late: "lêit", later: "lêi-târ", learning: "lâr-ning", leave: "lív", left: "léft", like: "láik",
   live: "liv", long: "lóng", looking: "lú-king", lost: "lóst", lot: "lót",

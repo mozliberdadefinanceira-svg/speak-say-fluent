@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Snail, Volume2 } from "lucide-react";
+import { Snail, Turtle, Volume2 } from "lucide-react";
 import { pronunciationTokens } from "@/lib/pronunciation";
 import { speakGuided, type PlaybackMode } from "@/lib/speech";
 
@@ -11,13 +11,14 @@ export function PronunciationGuide({ text }: { text: string }) {
 
   useEffect(() => () => stopRef.current(), []);
 
-  function play(mode: PlaybackMode) {
+  function play(mode: PlaybackMode, only?: number) {
     stopRef.current();
-    setPlaying(mode);
-    setActive(0);
-    stopRef.current = speakGuided(text, {
+    setPlaying(only === undefined ? mode : null);
+    setActive(only ?? 0);
+    const offset = only ?? 0;
+    stopRef.current = speakGuided(only === undefined ? text : tokens[only]!.text, {
       mode,
-      onWord: setActive,
+      onWord: (i) => setActive(i === null ? null : i + offset),
       onEnd: () => { setPlaying(null); setActive(null); },
     });
   }
@@ -30,17 +31,20 @@ export function PronunciationGuide({ text }: { text: string }) {
       </div>
       <div className="flex flex-wrap justify-center gap-2" aria-live="polite">
         {tokens.map((token, index) => (
-          <span
+          <button
+            type="button"
+            onClick={() => play("ultraSlow", index)}
+            aria-label={`Ouvir "${token.text}" em câmera lenta`}
             key={`${token.text}-${index}`}
             className={`rounded-2xl border-2 px-3 py-2 text-center transition-all duration-150 ${active === index ? "scale-105 border-accent bg-accent text-accent-foreground shadow-[var(--shadow-pop)]" : "border-border bg-background"}`}
             data-active={active === index ? "true" : "false"}
           >
             <span className="block font-display text-xl font-bold leading-none">{token.text}</span>
             <span className="mt-1 block text-sm font-bold">{token.guide}</span>
-          </span>
+          </button>
         ))}
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-2">
+      <div className="mt-4 grid grid-cols-3 gap-2">
         <button
           type="button"
           onClick={() => play("normal")}
@@ -57,7 +61,16 @@ export function PronunciationGuide({ text }: { text: string }) {
         >
           <Snail className="h-5 w-5 shrink-0" />Palavra por palavra
         </button>
+        <button
+          type="button"
+          onClick={() => play("ultraSlow")}
+          aria-pressed={playing === "ultraSlow"}
+          className={`flex items-center justify-center gap-2 rounded-2xl px-3 py-3 text-sm font-bold transition ${playing === "ultraSlow" ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+        >
+          <Turtle className="h-5 w-5 shrink-0" />Muito lento
+        </button>
       </div>
+      <p className="mt-2 text-center text-xs font-semibold text-muted-foreground">Toque numa palavra para ouvir só ela, bem devagar.</p>
     </section>
   );
 }
