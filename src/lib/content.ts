@@ -1,5 +1,5 @@
 export type Locale = "mz" | "br";
-export type Word = { id: string; en: string; pt: string; br?: string; alt?: string[] };
+export type Word = { id: string; en: string; pt: string; br?: string | undefined; alt?: string[] | undefined };
 export type Topic = { id: string; title: string; emoji: string; words: Word[] };
 export type Level = { n: number; title: string; topics: Topic[] };
 

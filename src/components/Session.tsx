@@ -70,7 +70,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
   const loc = p.locale;
   const [queue, setQueue] = useState(initial);
   const [i, setI] = useState(0);
-  const [fb, setFb] = useState<null | { ok: boolean; heard?: string }>(null);
+  const [fb, setFb] = useState<null | { ok: boolean; heard?: string | undefined }>(null);
   const [help, setHelp] = useState<string[] | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [wrong, setWrong] = useState<string[]>([]);
