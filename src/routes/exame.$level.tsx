@@ -12,6 +12,8 @@ export const Route = createFileRoute("/exame/$level")({
     { name: "description", content: "Exame final contra o cronómetro, sem ajuda, para abrir o próximo nível." },
     { property: "og:title", content: `Exame Nível ${params.level} — NanoLingo` },
     { property: "og:description", content: "Exame final por voz contra o cronómetro." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
   ]}),
   component: Exam,
 });
@@ -30,7 +32,7 @@ function Exam() {
   const weak = words.filter((w) => statusOf(p, w.id) !== "green");
 
   const startExam = () => {
-    setSteps(shuffle(words).map((w) => step(Math.random() > 0.5 ? "listen" : "inverted", w)));
+    setSteps(shuffle(words).slice(0, 12).map((w) => step(Math.random() > 0.5 ? "listen" : "inverted", w)));
     setPhase("exam");
   };
 
@@ -40,7 +42,7 @@ function Exam() {
     <Shell nav={false}>
       <div className="mb-4 flex items-center gap-3">
         <Link to="/" aria-label="Sair"><X /></Link>
-        <h1 className="font-display text-lg font-bold">Exame · Nível {n}</h1>
+        <h1 className="font-display text-lg font-bold">Exame · Módulo {n}</h1>
       </div>
 
       {phase === "intro" && (
@@ -76,7 +78,7 @@ function Exam() {
 
       {phase === "passed" && (
         <Center emoji="🥳" title="Aprovado!">
-          <p>{Math.round(score * 100)}% de acerto. O Nível {n + 1} está aberto. +100 XP</p>
+          <p>{Math.round(score * 100)}% de acerto. {n < LEVELS.length ? `O módulo ${n + 1} está aberto.` : "Completaste a trilha: agora é praticar com o mundo real!"} +100 XP</p>
           <Link to="/" className="w-full max-w-sm rounded-2xl bg-primary py-4 font-bold text-primary-foreground">Ver próximo nível</Link>
         </Center>
       )}

@@ -11,7 +11,9 @@ export const Route = createFileRoute("/licao/$id")({
     { title: `Lição ${params.id} — NanoLingo` },
     { name: "description", content: "Ouve, repete e diz o significado: uma lição curta de inglês por voz." },
     { property: "og:title", content: `Lição ${params.id} — NanoLingo` },
-    { property: "og:description", content: "Uma lição curta de inglês por voz." },
+    { property: "og:description", content: "Uma lição curta de inglês americano por voz." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
   ]}),
   component: Lesson,
 });

@@ -13,6 +13,8 @@ export const Route = createFileRoute("/coisas")({
     { name: "description", content: "Vocabulário do dia a dia em inglês: casa, rua, comida e transporte." },
     { property: "og:title", content: "Minhas Coisas — NanoLingo" },
     { property: "og:description", content: "Vocabulário do dia a dia em inglês." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
   ]}),
   component: Things,
 });

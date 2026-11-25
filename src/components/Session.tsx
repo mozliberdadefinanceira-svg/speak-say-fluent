@@ -152,8 +152,9 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
           <h2 className="font-display text-4xl font-bold">{pt}</h2>
         ) : (
           <>
-            <h2 className="font-display text-5xl font-bold text-primary">{s.word.en}</h2>
+            <h2 className={`font-display font-bold leading-tight text-primary ${s.word.en.length > 34 ? "text-3xl" : "text-4xl"}`}>{s.word.en}</h2>
             {s.type !== "sayPt" && <p className="text-xl text-muted-foreground">{pt}</p>}
+            {s.type === "intro" && s.word.note && <p className="max-w-sm rounded-2xl bg-secondary px-4 py-3 text-sm text-secondary-foreground">💡 {s.word.note}</p>}
           </>
         )}
         {(s.type === "intro" || s.type === "sayEn" || s.type === "sayPt") && <AudioBtns text={s.word.en} />}

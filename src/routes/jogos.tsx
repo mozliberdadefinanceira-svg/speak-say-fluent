@@ -13,6 +13,8 @@ export const Route = createFileRoute("/jogos")({
     { name: "description", content: "Quick Choice falado e Construtor de Frases para fixar o inglês." },
     { property: "og:title", content: "Minijogos — NanoLingo" },
     { property: "og:description", content: "Jogos rápidos de fixação por voz." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
   ]}),
   component: Games,
 });

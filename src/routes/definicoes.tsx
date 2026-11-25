@@ -9,6 +9,8 @@ export const Route = createFileRoute("/definicoes")({
     { name: "description", content: "Escolhe Português de Moçambique ou do Brasil e gere o teu progresso." },
     { property: "og:title", content: "Definições — NanoLingo" },
     { property: "og:description", content: "Definições do NanoLingo." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
   ]}),
   component: Settings,
 });
@@ -27,7 +29,12 @@ function Settings() {
           </button>
         ))}
       </div>
-      <p className="mt-8 text-sm text-muted-foreground">O teu progresso fica guardado só neste dispositivo.</p>
+      <div className="mt-8 rounded-2xl bg-secondary p-4">
+        <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Inglês da trilha</p>
+        <p className="mt-1 font-bold">🇺🇸 Inglês americano</p>
+        <p className="text-sm text-muted-foreground">Áudios e expressões priorizam o inglês dos Estados Unidos.</p>
+      </div>
+      <p className="mt-6 text-sm text-muted-foreground">O teu progresso fica guardado só neste dispositivo.</p>
       <button onClick={() => confirm("Apagar todo o progresso?") && update(() => ({ ...DEFAULT, locale: p.locale }))}
         className="mt-3 rounded-2xl border-2 border-destructive px-4 py-3 font-bold text-destructive">Recomeçar do zero</button>
     </Shell>

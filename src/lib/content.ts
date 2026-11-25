@@ -1,62 +1,21 @@
+import { LEVELS } from "./curriculum";
+
 export type Locale = "mz" | "br";
-export type Word = { id: string; en: string; pt: string; br?: string | undefined; alt?: string[] | undefined };
+export type Word = {
+  id: string;
+  en: string;
+  pt: string;
+  br?: string | undefined;
+  alt?: string[] | undefined;
+  /** A short real-world usage note, especially useful for idioms and reduced speech. */
+  note?: string | undefined;
+};
 export type Topic = { id: string; title: string; emoji: string; words: Word[] };
-export type Level = { n: number; title: string; topics: Topic[] };
+export type Level = { n: number; stage: string; title: string; goal: string; topics: Topic[] };
+
+export { LEVELS };
 
 const w = (id: string, en: string, pt: string, br?: string, alt?: string[]): Word => ({ id, en, pt, br, alt });
-
-export const LEVELS: Level[] = [
-  {
-    n: 1,
-    title: "Primeiros contactos",
-    topics: [
-      { id: "1.1", title: "Cumprimentos", emoji: "👋", words: [
-        w("hello", "Hello", "Olá", "Oi", ["ola", "oi"]),
-        w("hi", "Hi", "Oi", "Oi", ["ola"]),
-        w("goodbye", "Goodbye", "Adeus", "Tchau", ["xau", "tchau", "adeus"]),
-        w("seeyou", "See you later", "Até logo", "Até mais", ["ate logo", "ate mais", "ate ja"]),
-        w("howareyou", "How are you?", "Como estás?", "Como vai você?", ["como esta", "como vai", "tudo bem"]),
-      ]},
-      { id: "1.2", title: "Horários", emoji: "⏰", words: [
-        w("goodmorning", "Good morning", "Bom dia"),
-        w("goodafternoon", "Good afternoon", "Boa tarde"),
-        w("goodnight", "Good night", "Boa noite"),
-        w("seeyoutomorrow", "See you tomorrow", "Até amanhã"),
-        w("today", "Today", "Hoje"),
-      ]},
-      { id: "1.3", title: "Cortesia", emoji: "🙏", words: [
-        w("please", "Please", "Por favor"),
-        w("thankyou", "Thank you", "Obrigado", "Obrigado", ["obrigada"]),
-        w("welcome", "You're welcome", "De nada"),
-        w("sorry", "Sorry", "Desculpa", "Desculpe", ["desculpe", "desculpa", "perdao"]),
-        w("excuseme", "Excuse me", "Com licença"),
-      ]},
-      { id: "1.4", title: "Apresentações", emoji: "🤝", words: [
-        w("myname", "My name is", "O meu nome é", "Meu nome é", ["meu nome e", "chamo me", "me chamo"]),
-        w("nicetomeet", "Nice to meet you", "Prazer em conhecer", "Prazer em conhecer", ["prazer", "muito prazer"]),
-        w("fromMoz", "I am from Mozambique", "Eu sou de Moçambique", "Eu sou de Moçambique", ["sou de mocambique"]),
-        w("yes", "Yes", "Sim"),
-        w("no", "No", "Não"),
-      ]},
-    ],
-  },
-  {
-    n: 2,
-    title: "Sobrevivência",
-    topics: [
-      { id: "2.1", title: "Emergências", emoji: "🆘", words: [
-        w("water", "Water", "Água"),
-        w("help", "Help!", "Socorro!", "Socorro!", ["ajuda"]),
-        w("bathroom", "Where is the bathroom?", "Onde fica a casa de banho?", "Onde fica o banheiro?", ["onde e a casa de banho", "onde fica o banheiro", "onde e o banheiro"]),
-        w("dontunderstand", "I don't understand", "Não entendo", "Não entendo", ["nao percebo", "nao compreendo"]),
-        w("howmuch", "How much?", "Quanto custa?", "Quanto custa?", ["quanto e"]),
-      ]},
-    ],
-  },
-  { n: 3, title: "Compras", topics: [] },
-  { n: 4, title: "Na rua", topics: [] },
-  { n: 5, title: "Trabalho", topics: [] },
-];
 
 export const THINGS: { id: string; title: string; emoji: string; words: Word[] }[] = [
   { id: "casa", title: "Casa", emoji: "🏠", words: [
@@ -85,6 +44,28 @@ export const SENTENCES = [
   "Excuse me, where is the bathroom?",
   "Nice to meet you",
   "I am from Mozambique",
+  "I would like rice, please",
+  "Can I pay by card?",
+  "Where is the bus stop?",
+  "I wake up early every day",
+  "I feel much better today",
+  "We had a lot of fun",
+  "What are your plans for tomorrow?",
+  "Could you repeat that, please?",
+  "That makes sense to me",
+  "Would you like some coffee?",
+  "My flight is delayed",
+  "I have an interview tomorrow",
+  "You can count on me",
+  "Let's split the bill",
+  "We need to figure it out",
+  "To be honest, I agree",
+  "What is going on here?",
+  "I have no idea what happened",
+  "Do not spoil the ending",
+  "It is based on a true story",
+  "We have a lot in common",
+  "I am on my way",
 ];
 
 export const ALL_WORDS: Word[] = [
