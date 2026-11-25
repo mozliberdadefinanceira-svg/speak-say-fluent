@@ -10,33 +10,92 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CoisasRouteImport } from './routes/coisas'
+import { Route as DefinicoesRouteImport } from './routes/definicoes'
+import { Route as JogosRouteImport } from './routes/jogos'
+import { Route as ExameLevelRouteImport } from './routes/exame.$level'
+import { Route as LicaoIdRouteImport } from './routes/licao.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CoisasRoute = CoisasRouteImport.update({
+  id: '/coisas',
+  path: '/coisas',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DefinicoesRoute = DefinicoesRouteImport.update({
+  id: '/definicoes',
+  path: '/definicoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JogosRoute = JogosRouteImport.update({
+  id: '/jogos',
+  path: '/jogos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExameLevelRoute = ExameLevelRouteImport.update({
+  id: '/exame/$level',
+  path: '/exame/$level',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LicaoIdRoute = LicaoIdRouteImport.update({
+  id: '/licao/$id',
+  path: '/licao/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/coisas': typeof CoisasRoute
+  '/definicoes': typeof DefinicoesRoute
+  '/jogos': typeof JogosRoute
+  '/exame/$level': typeof ExameLevelRoute
+  '/licao/$id': typeof LicaoIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/coisas': typeof CoisasRoute
+  '/definicoes': typeof DefinicoesRoute
+  '/jogos': typeof JogosRoute
+  '/exame/$level': typeof ExameLevelRoute
+  '/licao/$id': typeof LicaoIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/coisas': typeof CoisasRoute
+  '/definicoes': typeof DefinicoesRoute
+  '/jogos': typeof JogosRoute
+  '/exame/$level': typeof ExameLevelRoute
+  '/licao/$id': typeof LicaoIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    '/' | '/coisas' | '/definicoes' | '/jogos' | '/exame/$level' | '/licao/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    '/' | '/coisas' | '/definicoes' | '/jogos' | '/exame/$level' | '/licao/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/coisas'
+    | '/definicoes'
+    | '/jogos'
+    | '/exame/$level'
+    | '/licao/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CoisasRoute: typeof CoisasRoute
+  DefinicoesRoute: typeof DefinicoesRoute
+  JogosRoute: typeof JogosRoute
+  ExameLevelRoute: typeof ExameLevelRoute
+  LicaoIdRoute: typeof LicaoIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +107,51 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/coisas': {
+      id: '/coisas'
+      path: '/coisas'
+      fullPath: '/coisas'
+      preLoaderRoute: typeof CoisasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/definicoes': {
+      id: '/definicoes'
+      path: '/definicoes'
+      fullPath: '/definicoes'
+      preLoaderRoute: typeof DefinicoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jogos': {
+      id: '/jogos'
+      path: '/jogos'
+      fullPath: '/jogos'
+      preLoaderRoute: typeof JogosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/exame/$level': {
+      id: '/exame/$level'
+      path: '/exame/$level'
+      fullPath: '/exame/$level'
+      preLoaderRoute: typeof ExameLevelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/licao/$id': {
+      id: '/licao/$id'
+      path: '/licao/$id'
+      fullPath: '/licao/$id'
+      preLoaderRoute: typeof LicaoIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CoisasRoute: CoisasRoute,
+  DefinicoesRoute: DefinicoesRoute,
+  JogosRoute: JogosRoute,
+  ExameLevelRoute: ExameLevelRoute,
+  LicaoIdRoute: LicaoIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

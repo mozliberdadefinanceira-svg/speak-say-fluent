@@ -1,0 +1,3 @@
+{ "name": "NanoLingo", "short_name": "NanoLingo", "start_url": "/", "display": "standalone",
+  "background_color": "#f7faf5", "theme_color": "#1f9d6b",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }] }

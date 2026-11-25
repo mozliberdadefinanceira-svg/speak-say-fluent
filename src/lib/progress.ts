@@ -1,0 +1,66 @@
+import { useSyncExternalStore } from "react";
+import { type Locale, LEVELS, levelWords } from "./content";
+
+export type WordStat = { correct: number; wrong: number; streak: number; status: "green" | "yellow" | "red" };
+export type Progress = {
+  locale: Locale; xp: number; streakDays: number; lastDay: string | null;
+  words: Record<string, WordStat>; topicsDone: string[]; examsPassed: number[];
+};
+
+const KEY = "nanolingo:v1";
+export const DEFAULT: Progress = { locale: "mz", xp: 0, streakDays: 0, lastDay: null, words: {}, topicsDone: [], examsPassed: [] };
+let cache: Progress | null = null;
+const subs = new Set<() => void>();
+
+function read(): Progress {
+  if (cache) return cache;
+  try { cache = { ...DEFAULT, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { cache = DEFAULT; }
+  return cache!;
+}
+export function update(fn: (p: Progress) => Progress) {
+  cache = fn(read());
+  localStorage.setItem(KEY, JSON.stringify(cache));
+  subs.forEach((s) => s());
+}
+export function useProgress() {
+  return useSyncExternalStore((cb) => { subs.add(cb); return () => subs.delete(cb); }, read, () => DEFAULT);
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** Pure rule: how a single answer changes a word's mastery. */
+export function applyAnswer(s: WordStat | undefined, ok: boolean, helped: boolean): WordStat {
+  const cur = s ?? { correct: 0, wrong: 0, streak: 0, status: "yellow" as const };
+  if (!ok) return { ...cur, wrong: cur.wrong + 1, streak: 0, status: "red" };
+  const streak = helped ? 0 : cur.streak + 1;
+  return { ...cur, correct: cur.correct + 1, streak, status: streak >= 2 ? "green" : "yellow" };
+}
+
+export function recordAnswer(id: string, ok: boolean, helped = false) {
+  update((p) => {
+    const d = today();
+    let { streakDays, lastDay } = p;
+    if (lastDay !== d) {
+      const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+      streakDays = lastDay === y ? streakDays + 1 : 1; lastDay = d;
+    }
+    return { ...p, streakDays, lastDay, xp: p.xp + (ok ? (helped ? 5 : 10) : 0),
+      words: { ...p.words, [id]: applyAnswer(p.words[id], ok, helped) } };
+  });
+}
+
+export const statusOf = (p: Progress, id: string) => p.words[id]?.status;
+
+/** Level n is open when it's level 1, or the previous level's exam was passed. */
+export const levelUnlocked = (p: Progress, n: number) => n === 1 || p.examsPassed.includes(n - 1);
+export const levelMastery = (p: Progress, n: number) => {
+  const ws = levelWords(n);
+  return ws.length ? ws.filter((w) => statusOf(p, w.id) === "green").length / ws.length : 0;
+};
+export const topicUnlocked = (p: Progress, topicId: string) => {
+  const lvl = LEVELS.find((l) => l.topics.some((t) => t.id === topicId))!;
+  if (!levelUnlocked(p, lvl.n)) return false;
+  const i = lvl.topics.findIndex((t) => t.id === topicId);
+  return i === 0 || p.topicsDone.includes(lvl.topics[i - 1]!.id);
+};
+export const PASS_RATE = 0.8;
