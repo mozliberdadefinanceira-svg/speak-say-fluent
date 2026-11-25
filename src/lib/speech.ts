@@ -15,28 +15,125 @@ function lev(a: string, b: string) {
 }
 
 /** True when any heard alternative matches any accepted answer (tolerant to small slips). */
-export function isMatch(heard: string[], accepted: string[]) {
+export function isMatch(heard: string[], accepted: string[], opts: { teaching?: boolean } = {}) {
+  const threshold = opts.teaching ? 0.65 : 0.75;
   return heard.some((h) => {
     const nh = normalize(h);
     if (!nh) return false;
     return accepted.some((a) => {
       const na = normalize(a);
-      if (nh === na || nh.includes(na)) return true;
-      return 1 - lev(nh, na) / Math.max(nh.length, na.length) >= 0.75;
+      if (!na) return false;
+      if (nh === na || (na.length > 3 && nh.includes(na))) return true;
+      return 1 - lev(nh, na) / Math.max(nh.length, na.length) >= threshold;
     });
   });
+}
+
+let speechRun = 0;
+
+function americanVoice(synth: SpeechSynthesis, lang: string) {
+  const voices = synth.getVoices();
+  if (lang.startsWith("en"))
+    return voices.find((voice) => voice.lang.replace("_", "-") === "en-US") ??
+      voices.find((voice) => voice.lang.startsWith("en-US")) ??
+      voices.find((voice) => voice.lang.startsWith("en"));
+  return voices.find((voice) => voice.lang.startsWith(lang.slice(0, 2)));
+}
+
+function utterance(text: string, synth: SpeechSynthesis, rate: number, lang = "en-US") {
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang;
+  u.rate = rate;
+  const voice = americanVoice(synth, lang);
+  if (voice) u.voice = voice;
+  return u;
 }
 
 export function speak(text: string, opts: { slow?: boolean; lang?: string } = {}) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   const synth = window.speechSynthesis;
+  const run = ++speechRun;
   synth.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = opts.lang ?? "en-US";
-  u.rate = opts.slow ? 0.55 : 0.95;
-  const v = synth.getVoices().find((x) => x.lang.startsWith(u.lang.slice(0, 2)));
-  if (v) u.voice = v;
-  synth.speak(u);
+  synth.resume();
+  if (run !== speechRun) return;
+  synth.speak(utterance(text, synth, opts.slow ? 0.55 : 0.95, opts.lang));
+}
+
+export type PlaybackMode = "normal" | "paused";
+
+/** Speak immediately from the click handler and report the active word for visual karaoke. */
+export function speakGuided(text: string, opts: {
+  mode: PlaybackMode;
+  onWord: (index: number | null) => void;
+  onEnd: () => void;
+}): () => void {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+    opts.onEnd();
+    return () => {};
+  }
+  const synth = window.speechSynthesis;
+  const run = ++speechRun;
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const active = () => run === speechRun;
+  const later = (fn: () => void, delay: number) => {
+    const timer = setTimeout(() => { timers.delete(timer); if (active()) fn(); }, delay);
+    timers.add(timer);
+  };
+  const finish = () => {
+    if (!active()) return;
+    timers.forEach(clearTimeout);
+    timers.clear();
+    opts.onWord(null);
+    opts.onEnd();
+  };
+  const stop = () => {
+    if (run === speechRun) speechRun++;
+    timers.forEach(clearTimeout);
+    timers.clear();
+    synth.cancel();
+  };
+
+  // No delayed warmup: cancel, resume and queue the first utterance synchronously.
+  synth.cancel();
+  synth.resume();
+  if (!words.length) { finish(); return stop; }
+
+  if (opts.mode === "paused") {
+    let index = 0;
+    const nextWord = () => {
+      if (!active() || index >= words.length) { finish(); return; }
+      opts.onWord(index);
+      const u = utterance(words[index]!, synth, 0.72);
+      u.onend = () => { index++; later(nextWord, 140); };
+      u.onerror = finish;
+      synth.speak(u);
+    };
+    nextWord();
+  } else {
+    const u = utterance(text, synth, 0.95);
+    let elapsed = 0;
+    words.forEach((word, index) => {
+      if (index > 0) later(() => opts.onWord(index), elapsed);
+      elapsed += Math.max(360, word.length * 85);
+    });
+    u.onstart = () => { if (active()) opts.onWord(0); };
+    u.onboundary = (event) => {
+      if (!active() || typeof event.charIndex !== "number") return;
+      let cursor = 0;
+      let index = 0;
+      words.forEach((word, i) => {
+        if (event.charIndex >= cursor) index = i;
+        cursor += word.length + 1;
+      });
+      opts.onWord(index);
+    };
+    u.onend = finish;
+    u.onerror = finish;
+    opts.onWord(0);
+    synth.speak(u);
+  }
+  return stop;
 }
 
 export const recognitionSupported = () =>

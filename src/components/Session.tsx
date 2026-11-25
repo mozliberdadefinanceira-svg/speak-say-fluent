@@ -3,10 +3,12 @@ import { Mic, Volume2, Snail, HelpCircle, Check, X, Keyboard, ArrowRight } from 
 import { type Word, ptOf, ptAnswers, helpOptions, shuffle, ALL_WORDS } from "@/lib/content";
 import { speak, listen, isMatch, recognitionSupported, speechLang, tone } from "@/lib/speech";
 import { useProgress, recordAnswer, statusOf } from "@/lib/progress";
+import { PronunciationGuide } from "@/components/PronunciationGuide";
 
 export type StepType = "sayEn" | "sayPt" | "listen" | "inverted";
 export type Step = { type: StepType; word: Word; key: number };
 let k = 0;
+let keyboardPreferred = false;
 export const step = (type: StepType, word: Word): Step => ({ type, word, key: k++ });
 
 export function lessonSteps(words: Word[]): Step[] {
@@ -16,23 +18,42 @@ export function lessonSteps(words: Word[]): Step[] {
 }
 export const drillSteps = (words: Word[]) => shuffle(words.flatMap((w) => [step("listen", w), step("inverted", w)]));
 
+function LanguageCue({ lang }: { lang: string }) {
+  const english = lang.toLowerCase().startsWith("en");
+  const flag = english ? "🇺🇸" : lang === "pt-BR" ? "🇧🇷" : "🇲🇿";
+  return (
+    <div role="status" className="flex items-center gap-2 rounded-2xl border-2 border-accent bg-accent px-5 py-2.5 text-accent-foreground shadow-[var(--shadow-pop)]">
+      <span className="text-2xl" aria-hidden="true">{flag}</span>
+      <span className="font-display text-xl font-extrabold uppercase tracking-wide">{english ? "Fale em Inglês" : "Fale em Português"}</span>
+      <Mic className="h-5 w-5" aria-hidden="true" />
+    </div>
+  );
+}
+
 export function MicButton({ lang, onResult, disabled }: { lang: string; onResult: (alts: string[]) => void; disabled?: boolean }) {
   const [on, setOn] = useState(false);
   const [typed, setTyped] = useState("");
   const [kb, setKb] = useState(false);
   const [supported, setSupported] = useState(false);
   const stopRef = useRef<() => void>(() => {});
-  useEffect(() => setSupported(recognitionSupported()), []);
+  useEffect(() => {
+    setSupported(recognitionSupported());
+    setKb(keyboardPreferred);
+  }, []);
   if (!supported || kb)
     return (
-      <form className="flex w-full max-w-sm gap-2" onSubmit={(e) => { e.preventDefault(); if (typed.trim()) { onResult([typed.trim()]); setTyped(""); } }}>
-        <input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Escreve o que dirias…" aria-label="Resposta escrita"
-          className="min-w-0 flex-1 rounded-2xl border-2 border-border bg-card px-4 py-3 text-lg outline-none focus:border-primary" />
-        <button className="rounded-2xl bg-primary px-5 font-bold text-primary-foreground">OK</button>
-      </form>
+      <div className="flex w-full flex-col items-center gap-3">
+        <LanguageCue lang={lang} />
+        <form className="flex w-full max-w-sm gap-2" onSubmit={(e) => { e.preventDefault(); if (typed.trim()) { onResult([typed.trim()]); setTyped(""); } }}>
+          <input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Escreve o que dirias…" aria-label="Resposta escrita"
+            className="min-w-0 flex-1 rounded-2xl border-2 border-border bg-card px-4 py-3 text-lg outline-none focus:border-primary" />
+          <button disabled={disabled} className="rounded-2xl bg-primary px-5 font-bold text-primary-foreground disabled:opacity-40">OK</button>
+        </form>
+      </div>
     );
   return (
-    <div className="flex flex-col items-center gap-2">
+    <div className="flex flex-col items-center gap-3">
+      <LanguageCue lang={lang} />
       <button
         disabled={disabled}
         onClick={async () => {
@@ -48,7 +69,7 @@ export function MicButton({ lang, onResult, disabled }: { lang: string; onResult
         <Mic className="h-11 w-11" />
       </button>
       <span className="text-sm font-semibold text-muted-foreground">{on ? "A ouvir… fala agora" : "Toca no microfone e fala"}</span>
-      <button onClick={() => setKb(true)} className="flex items-center gap-1 text-xs text-muted-foreground underline"><Keyboard className="h-3 w-3" />Usar teclado</button>
+      <button onClick={() => { keyboardPreferred = true; setKb(true); }} className="flex items-center gap-1 text-xs text-muted-foreground underline"><Keyboard className="h-3 w-3" />Usar teclado</button>
     </div>
   );
 }
@@ -100,12 +121,14 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
   function answer(ok: boolean, heard?: string) {
     if (!s) return;
     const helped = !!help;
+    const teaching = s.type === "sayEn" || s.type === "sayPt";
     tone(ok);
-    recordAnswer(s.word.id, ok, helped || s.type === "sayEn" || s.type === "sayPt");
+    // Teaching mistakes are practice, not failures: stay put without adding a red mark.
+    if (ok || !teaching) recordAnswer(s.word.id, ok, helped || teaching);
     setFb({ ok, heard });
     if (ok) setCorrect((c) => c + 1);
-    else setWrong((w) => (w.includes(s.word.id) ? w : [...w, s.word.id]));
-    if (!requeue) return;
+    else if (!teaching) setWrong((w) => (w.includes(s.word.id) ? w : [...w, s.word.id]));
+    if (teaching || !requeue) return;
     setQueue((q) => {
       const n = [...q];
       if (!ok) {
@@ -123,7 +146,10 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
   }
 
   function next() {
+    if (!s) return;
+    const teaching = s.type === "sayEn" || s.type === "sayPt";
     setFb(null);
+    if (fb && !fb.ok && teaching) return;
     if (i + 1 >= queue.length) onFinish({ wrongIds: wrong, correct, total: queue.length });
     else setI(i + 1);
   }
@@ -161,7 +187,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
               </div>
             </div>
             {s.word.note && <p className="w-full rounded-2xl bg-muted px-4 py-3 text-left text-sm text-muted-foreground">💡 {s.word.note}</p>}
-            <AudioBtns text={s.word.en} />
+            <PronunciationGuide text={s.word.en} />
           </>
         )}
 
@@ -223,7 +249,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
               </span>
               <div className="text-left">
                 <p className="font-display text-2xl font-bold">{fb.ok ? "Muito bem!" : "Quase lá!"}</p>
-                <p className="text-sm text-muted-foreground">{fb.ok ? "Resposta confirmada" : "Vamos repetir já já."}</p>
+                 <p className="text-sm text-muted-foreground">{fb.ok ? "Resposta confirmada" : (s.type === "sayEn" || s.type === "sayPt") ? "Sem pressa. Ouve outra vez e tenta de novo." : "Vamos repetir já já."}</p>
               </div>
             </div>
             {fb.heard && (
@@ -234,7 +260,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
             )}
             {!fb.ok && <p className="mt-3 text-left text-sm">Resposta: <b>{wantsPt ? pt : s.word.en}</b></p>}
             <button onClick={next} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-3 font-bold text-primary-foreground">
-              {fb.ok && s.type === "sayEn" ? "Agora o significado" : "Continuar"}<ArrowRight className="h-5 w-5" />
+              {!fb.ok && (s.type === "sayEn" || s.type === "sayPt") ? "Tentar de novo" : fb.ok && s.type === "sayEn" ? "Agora o significado" : "Continuar"}<ArrowRight className="h-5 w-5" />
             </button>
           </div>
         ) : (
@@ -243,14 +269,11 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
               key={s.key}
               disabled={!!help && picked !== (wantsPt ? pt : s.word.en)}
               lang={speechLang(wantsPt ? "pt" : "en", loc)}
-              onResult={(alts) => (alts.length ? answer(isMatch(alts, accepted), alts[0]) : null)}
+              onResult={(alts) => answer(alts.length > 0 && isMatch(alts, accepted, { teaching: s.type === "sayEn" || s.type === "sayPt" }), alts[0])}
             />
             {allowHelp && (s.type === "listen" || s.type === "inverted") && !help && (
               <button onClick={() => setHelp(wantsPt ? helpOptions(s.word, loc) : shuffle([s.word.en, ...shuffle(ALL_WORDS.filter((w) => w.id !== s.word.id)).slice(0, 3).map((w) => w.en)]))}
                 className="flex items-center gap-1 text-sm font-semibold text-muted-foreground"><HelpCircle className="h-4 w-4" />Ajuda</button>
-            )}
-            {(s.type === "sayEn" || s.type === "sayPt") && (
-              <button onClick={next} className="text-xs text-muted-foreground underline">Não consigo falar agora — saltar</button>
             )}
           </>
         )}

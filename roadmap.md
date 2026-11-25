@@ -6,3 +6,7 @@
 - [x] Atualizar minijogos para usar o vocabulário ampliado.
 - [x] Testar regras, navegação, lição avançada e exame completo no navegador.
 - [x] Tornar as lições ativas por voz, com cartões claros, confirmação da fala e sem introduções passivas.
+- [x] Destacar o idioma exigido junto ao microfone com símbolos fixos.
+- [x] Manter o ensino na mesma palavra até acertar, com tolerância de pronúncia; testes continuam avançando após erro.
+- [x] Adicionar guia fonético aproximado, áudio normal/pausado e destaque sincronizado das palavras.
+- [x] Testar as regras e o fluxo no navegador, com áudio simulado e respostas por teclado.
