@@ -5,3 +5,4 @@
 - [x] Adaptar exames aos módulos maiores, mantendo desbloqueio, recuperação e 80% de acerto.
 - [x] Atualizar minijogos para usar o vocabulário ampliado.
 - [x] Testar regras, navegação, lição avançada e exame completo no navegador.
+- [x] Tornar as lições ativas por voz, com cartões claros, confirmação da fala e sem introduções passivas.

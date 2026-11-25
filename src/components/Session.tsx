@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, Volume2, Snail, HelpCircle, Check, X, Keyboard } from "lucide-react";
+import { Mic, Volume2, Snail, HelpCircle, Check, X, Keyboard, ArrowRight } from "lucide-react";
 import { type Word, ptOf, ptAnswers, helpOptions, shuffle, ALL_WORDS } from "@/lib/content";
 import { speak, listen, isMatch, recognitionSupported, speechLang, tone } from "@/lib/speech";
 import { useProgress, recordAnswer, statusOf } from "@/lib/progress";
 
-export type StepType = "intro" | "sayEn" | "sayPt" | "listen" | "inverted";
+export type StepType = "sayEn" | "sayPt" | "listen" | "inverted";
 export type Step = { type: StepType; word: Word; key: number };
 let k = 0;
 export const step = (type: StepType, word: Word): Step => ({ type, word, key: k++ });
 
 export function lessonSteps(words: Word[]): Step[] {
-  const intro = words.flatMap((w) => [step("intro", w), step("sayEn", w), step("sayPt", w)]);
+  const guided = words.flatMap((w) => [step("sayEn", w), step("sayPt", w)]);
   const ex = shuffle(words.flatMap((w) => [step("listen", w), step("inverted", w)]));
-  return [...intro, ...ex];
+  return [...guided, ...ex];
 }
 export const drillSteps = (words: Word[]) => shuffle(words.flatMap((w) => [step("listen", w), step("inverted", w)]));
 
@@ -20,13 +20,14 @@ export function MicButton({ lang, onResult, disabled }: { lang: string; onResult
   const [on, setOn] = useState(false);
   const [typed, setTyped] = useState("");
   const [kb, setKb] = useState(false);
-  const supported = typeof window !== "undefined" && recognitionSupported();
+  const [supported, setSupported] = useState(false);
   const stopRef = useRef<() => void>(() => {});
+  useEffect(() => setSupported(recognitionSupported()), []);
   if (!supported || kb)
     return (
-      <form className="flex w-full max-w-sm gap-2" onSubmit={(e) => { e.preventDefault(); if (typed) { onResult([typed]); setTyped(""); } }}>
-        <input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Escreve o que dirias…"
-          className="flex-1 rounded-2xl border-2 border-border bg-card px-4 py-3 text-lg outline-none focus:border-primary" />
+      <form className="flex w-full max-w-sm gap-2" onSubmit={(e) => { e.preventDefault(); if (typed.trim()) { onResult([typed.trim()]); setTyped(""); } }}>
+        <input autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Escreve o que dirias…" aria-label="Resposta escrita"
+          className="min-w-0 flex-1 rounded-2xl border-2 border-border bg-card px-4 py-3 text-lg outline-none focus:border-primary" />
         <button className="rounded-2xl bg-primary px-5 font-bold text-primary-foreground">OK</button>
       </form>
     );
@@ -41,12 +42,12 @@ export function MicButton({ lang, onResult, disabled }: { lang: string; onResult
           const l = listen(lang); stopRef.current = l.stop;
           const r = await l.promise; setOn(false); onResult(r);
         }}
-        className={`grid h-28 w-28 place-items-center rounded-full text-primary-foreground shadow-[var(--shadow-pop)] transition active:scale-95 disabled:opacity-40 ${on ? "animate-pulse bg-accent" : "bg-primary"}`}
+        className={`grid h-24 w-24 place-items-center rounded-full text-primary-foreground shadow-[var(--shadow-pop)] transition active:scale-95 disabled:opacity-40 ${on ? "animate-pulse bg-accent" : "bg-primary"}`}
         aria-label="Falar"
       >
-        <Mic className="h-12 w-12" />
+        <Mic className="h-11 w-11" />
       </button>
-      <span className="text-sm text-muted-foreground">{on ? "A ouvir… fala agora" : "Toca e fala"}</span>
+      <span className="text-sm font-semibold text-muted-foreground">{on ? "A ouvir… fala agora" : "Toca no microfone e fala"}</span>
       <button onClick={() => setKb(true)} className="flex items-center gap-1 text-xs text-muted-foreground underline"><Keyboard className="h-3 w-3" />Usar teclado</button>
     </div>
   );
@@ -81,7 +82,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
 
   useEffect(() => {
     setHelp(null); setPicked(null); setLeft(timer ?? 0);
-    if (s && (s.type === "intro" || s.type === "sayPt" || s.type === "listen")) setTimeout(() => speak(s.word.en), 250);
+    if (s && (s.type === "sayEn" || s.type === "sayPt" || s.type === "listen")) setTimeout(() => speak(s.word.en), 250);
   }, [i, s?.key]);
 
   useEffect(() => {
@@ -100,7 +101,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
     if (!s) return;
     const helped = !!help;
     tone(ok);
-    if (s.type !== "intro") recordAnswer(s.word.id, ok, helped || s.type === "sayEn" || s.type === "sayPt");
+    recordAnswer(s.word.id, ok, helped || s.type === "sayEn" || s.type === "sayPt");
     setFb({ ok, heard });
     if (ok) setCorrect((c) => c + 1);
     else setWrong((w) => (w.includes(s.word.id) ? w : [...w, s.word.id]));
@@ -110,7 +111,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
       if (!ok) {
         redThisSession.current.add(s.word.id);
         n.splice(Math.min(i + 3, n.length), 0, step(s.type, s.word));
-      } else if (redThisSession.current.has(s.word.id) && s.type !== "intro") {
+      } else if (redThisSession.current.has(s.word.id)) {
         redThisSession.current.delete(s.word.id);
         const mastered = shuffle(ALL_WORDS.filter((w) => w.id !== s.word.id && statusOf(p, w.id) === "green")).slice(0, 2);
         const mix = shuffle([...mastered.map((w) => step(Math.random() > 0.5 ? "listen" : "inverted", w)),
@@ -123,21 +124,20 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
 
   function next() {
     setFb(null);
-    if (i + 1 >= queue.length) onFinish({ wrongIds: wrong, correct, total: queue.filter((x) => x.type !== "intro").length });
+    if (i + 1 >= queue.length) onFinish({ wrongIds: wrong, correct, total: queue.length });
     else setI(i + 1);
   }
 
   const prompt = {
-    intro: "Nova expressão",
-    sayEn: "Diz em inglês",
-    sayPt: "O que significa? Diz em português",
+    sayEn: "Ouve e repete em inglês",
+    sayPt: "Significado em português",
     listen: "Ouve e diz em português",
     inverted: "Como se diz em inglês?",
   }[s.type];
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-5 flex items-center gap-3">
         <div className="h-3 flex-1 overflow-hidden rounded-full bg-muted">
           <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(i / queue.length) * 100}%` }} />
         </div>
@@ -145,20 +145,56 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
       </div>
 
       <p className="text-center text-sm font-bold uppercase tracking-wider text-muted-foreground">{prompt}</p>
-      <div className="my-8 flex flex-col items-center gap-3 text-center">
-        {s.type === "listen" ? (
-          <button onClick={() => speak(s.word.en)} className="grid h-24 w-24 place-items-center rounded-3xl bg-secondary"><Volume2 className="h-12 w-12 text-primary" /></button>
-        ) : s.type === "inverted" ? (
-          <h2 className="font-display text-4xl font-bold">{pt}</h2>
-        ) : (
+      <div className="my-5 flex flex-col items-center gap-3 text-center">
+        {s.type === "sayEn" && (
           <>
-            <h2 className={`font-display font-bold leading-tight text-primary ${s.word.en.length > 34 ? "text-3xl" : "text-4xl"}`}>{s.word.en}</h2>
-            {s.type !== "sayPt" && <p className="text-xl text-muted-foreground">{pt}</p>}
-            {s.type === "intro" && s.word.note && <p className="max-w-sm rounded-2xl bg-secondary px-4 py-3 text-sm text-secondary-foreground">💡 {s.word.note}</p>}
+            <div className="w-full overflow-hidden rounded-3xl border-2 border-primary/25 bg-card text-left shadow-[var(--shadow-pop)]">
+              <div className="px-5 py-5">
+                <div className="mb-2 flex items-center justify-between gap-3 text-xs font-extrabold uppercase tracking-widest text-primary">
+                  <span>Em inglês</span><span className="rounded-full bg-secondary px-2.5 py-1 text-secondary-foreground">1 de 2</span>
+                </div>
+                <h2 className={`font-display font-bold leading-tight text-primary ${s.word.en.length > 34 ? "text-3xl" : "text-4xl"}`}>{s.word.en}</h2>
+              </div>
+              <div className="border-t border-primary/10 bg-secondary px-5 py-4">
+                <p className="text-xs font-extrabold uppercase tracking-widest text-secondary-foreground">Significa em português</p>
+                <p className="mt-1 font-display text-2xl font-bold text-secondary-foreground">{pt}</p>
+              </div>
+            </div>
+            {s.word.note && <p className="w-full rounded-2xl bg-muted px-4 py-3 text-left text-sm text-muted-foreground">💡 {s.word.note}</p>}
+            <AudioBtns text={s.word.en} />
           </>
         )}
-        {(s.type === "intro" || s.type === "sayEn" || s.type === "sayPt") && <AudioBtns text={s.word.en} />}
-        {s.type === "listen" && <button onClick={() => speak(s.word.en, { slow: true })} className="flex items-center gap-1 text-sm text-muted-foreground"><Snail className="h-4 w-4" />Mais lento</button>}
+
+        {s.type === "sayPt" && (
+          <>
+            <div className="w-full rounded-2xl border border-border bg-card px-5 py-3 text-left">
+              <p className="text-xs font-extrabold uppercase tracking-widest text-muted-foreground">Em inglês</p>
+              <p className="mt-0.5 font-display text-xl font-bold">{s.word.en}</p>
+            </div>
+            <div className="w-full rounded-3xl border-2 border-primary/25 bg-card px-5 py-6 text-left shadow-[var(--shadow-pop)]">
+              <div className="mb-2 flex items-center justify-between gap-3 text-xs font-extrabold uppercase tracking-widest text-primary">
+                <span>Em português</span><span className="rounded-full bg-secondary px-2.5 py-1 text-secondary-foreground">2 de 2</span>
+              </div>
+              <p className="font-semibold text-muted-foreground">Agora diz o significado:</p>
+              <h2 className={`mt-1 font-display font-bold leading-tight text-primary ${pt.length > 34 ? "text-3xl" : "text-4xl"}`}>{pt}</h2>
+            </div>
+            <AudioBtns text={s.word.en} />
+          </>
+        )}
+
+        {s.type === "listen" && (
+          <>
+            <button onClick={() => speak(s.word.en)} className="grid h-28 w-28 place-items-center rounded-3xl border-2 border-primary/20 bg-card shadow-[var(--shadow-pop)]" aria-label="Ouvir expressão em inglês"><Volume2 className="h-12 w-12 text-primary" /></button>
+            <button onClick={() => speak(s.word.en, { slow: true })} className="flex items-center gap-1 text-sm text-muted-foreground"><Snail className="h-4 w-4" />Mais lento</button>
+          </>
+        )}
+
+        {s.type === "inverted" && (
+          <div className="w-full rounded-3xl border-2 border-primary/25 bg-card px-5 py-6 text-left shadow-[var(--shadow-pop)]">
+            <p className="text-xs font-extrabold uppercase tracking-widest text-primary">Em português</p>
+            <h2 className="mt-2 font-display text-4xl font-bold leading-tight">{pt}</h2>
+          </div>
+        )}
       </div>
 
       {help && !fb && (
@@ -180,15 +216,27 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
 
       <div className="mt-auto flex flex-col items-center gap-4 pb-4">
         {fb ? (
-          <div className={`w-full rounded-3xl p-5 ${fb.ok ? "bg-success/15" : "bg-accent/15"}`}>
-            <div className="flex items-center gap-2 font-display text-xl font-bold">
-              {fb.ok ? <><Check className="text-success" /> Excelente!</> : <><X className="text-accent" /> Quase lá! Vamos repetir já já.</>}
+          <div className={`w-full rounded-3xl border-2 p-5 ${fb.ok ? "border-success/30 bg-success/15" : "border-accent/30 bg-accent/15"}`}>
+            <div className="flex items-center gap-3">
+              <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${fb.ok ? "bg-success text-primary-foreground" : "bg-accent text-accent-foreground"}`}>
+                {fb.ok ? <Check className="h-6 w-6" /> : <X className="h-6 w-6" />}
+              </span>
+              <div className="text-left">
+                <p className="font-display text-2xl font-bold">{fb.ok ? "Muito bem!" : "Quase lá!"}</p>
+                <p className="text-sm text-muted-foreground">{fb.ok ? "Resposta confirmada" : "Vamos repetir já já."}</p>
+              </div>
             </div>
-            {!fb.ok && <p className="mt-1 text-sm">Resposta: <b>{wantsPt ? pt : s.word.en}</b>{fb.heard ? <> · ouvi "{fb.heard}"</> : null}</p>}
-            <button onClick={next} className="mt-4 w-full rounded-2xl bg-primary py-3 font-bold text-primary-foreground">Continuar</button>
+            {fb.heard && (
+              <div className="mt-4 rounded-2xl bg-card/80 px-4 py-3 text-left">
+                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Você disse:</p>
+                <p className="mt-0.5 font-display text-xl font-bold">“{fb.heard}”</p>
+              </div>
+            )}
+            {!fb.ok && <p className="mt-3 text-left text-sm">Resposta: <b>{wantsPt ? pt : s.word.en}</b></p>}
+            <button onClick={next} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-3 font-bold text-primary-foreground">
+              {fb.ok && s.type === "sayEn" ? "Agora o significado" : "Continuar"}<ArrowRight className="h-5 w-5" />
+            </button>
           </div>
-        ) : s.type === "intro" ? (
-          <button onClick={next} className="w-full max-w-sm rounded-2xl bg-primary py-4 font-bold text-primary-foreground">Percebi, continuar</button>
         ) : (
           <>
             <MicButton
@@ -202,7 +250,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
                 className="flex items-center gap-1 text-sm font-semibold text-muted-foreground"><HelpCircle className="h-4 w-4" />Ajuda</button>
             )}
             {(s.type === "sayEn" || s.type === "sayPt") && (
-              <button onClick={() => answer(true)} className="text-xs text-muted-foreground underline">Não consigo falar agora — saltar</button>
+              <button onClick={next} className="text-xs text-muted-foreground underline">Não consigo falar agora — saltar</button>
             )}
           </>
         )}
