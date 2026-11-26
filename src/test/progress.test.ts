@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyAnswer, levelUnlocked, DEFAULT } from "@/lib/progress";
+import { applyAnswer, confirmationPassed, levelUnlocked, DEFAULT } from "@/lib/progress";
 import { isMatch } from "@/lib/speech";
 
 describe("mastery rules", () => {
@@ -19,5 +19,10 @@ describe("mastery rules", () => {
   it("voice matching ignores accents and case", () => {
     expect(isMatch(["ate amanha"], ["Até amanhã"])).toBe(true);
     expect(isMatch(["boa tarde"], ["Bom dia"])).toBe(false);
+  });
+  it("unlocks after confirmation only with 100% and no hesitation", () => {
+    expect(confirmationPassed({ correct: 4, total: 4, struggledIds: [] })).toBe(true);
+    expect(confirmationPassed({ correct: 3, total: 4, struggledIds: [] })).toBe(false);
+    expect(confirmationPassed({ correct: 4, total: 4, struggledIds: ["hello"] })).toBe(false);
   });
 });

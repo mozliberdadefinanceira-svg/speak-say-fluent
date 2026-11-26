@@ -9,6 +9,9 @@ export type Word = {
   alt?: string[] | undefined;
   /** A short real-world usage note, especially useful for idioms and reduced speech. */
   note?: string | undefined;
+  /** Personal objects can have a device-local photo or an emoji visual. */
+  image?: string | undefined;
+  emoji?: string | undefined;
 };
 export type Topic = { id: string; title: string; emoji: string; words: Word[] };
 export type Level = { n: number; stage: string; title: string; goal: string; topics: Topic[] };
@@ -98,6 +101,9 @@ export function helpOptions(word: Word, loc: Locale): string[] {
   const uniq = [...new Set(pool)].slice(0, 3);
   return shuffle([correct, ...uniq]);
 }
+
+/** Navigation always names the practical theme instead of exposing dry ids like "1.1". */
+export const topicLabel = (topic: Topic) => `Tema ${topic.id.split(".")[1] ?? topic.id}: ${topic.title}`;
 
 /** Regional name for a level: "Classe" in Mozambique, "Série" in Brazil. */
 export const gradeWord = (loc: Locale) => (loc === "br" ? "Série" : "Classe");

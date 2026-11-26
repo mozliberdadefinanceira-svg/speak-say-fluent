@@ -4,6 +4,7 @@ import { type Word, ptOf, ptAnswers, helpOptions, shuffle, ALL_WORDS } from "@/l
 import { speak, listen, matchKind, recognitionSupported, speechLang, tone } from "@/lib/speech";
 import { useProgress, recordAnswer, statusOf } from "@/lib/progress";
 import { PronunciationGuide } from "@/components/PronunciationGuide";
+import { WordVisual } from "@/components/WordVisual";
 
 export type StepType = "sayEn" | "sayPt" | "listen" | "inverted";
 export type Step = { type: StepType; word: Word; key: number };
@@ -35,11 +36,15 @@ export function MicButton({ lang, onResult, disabled }: { lang: string; onResult
   const [typed, setTyped] = useState("");
   const [kb, setKb] = useState(false);
   const [supported, setSupported] = useState(false);
+  const [ready, setReady] = useState(false);
   const stopRef = useRef<() => void>(() => {});
   useEffect(() => {
     setSupported(recognitionSupported());
     setKb(keyboardPreferred);
+    setReady(true);
   }, []);
+  if (!ready)
+    return <div className="flex flex-col items-center gap-3"><LanguageCue lang={lang} /><p className="rounded-2xl bg-muted px-5 py-3 text-sm font-semibold text-muted-foreground">A preparar o microfone…</p></div>;
   if (!supported || kb)
     return (
       <div className="flex w-full flex-col items-center gap-3">
@@ -83,7 +88,7 @@ function AudioBtns({ text }: { text: string }) {
   );
 }
 
-export type SessionResult = { wrongIds: string[]; correct: number; total: number };
+export type SessionResult = { wrongIds: string[]; struggledIds: string[]; correct: number; total: number };
 
 export function Session({ initial, allowHelp = true, requeue = true, timer, onFinish }: {
   initial: Step[]; allowHelp?: boolean; requeue?: boolean; timer?: number; onFinish: (r: SessionResult) => void;
@@ -101,6 +106,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
   const [miss, setMiss] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ options: string[]; heard: string } | null>(null);
   const redThisSession = useRef(new Set<string>());
+  const struggled = useRef(new Set<string>());
   const s = queue[i];
 
   useEffect(() => {
@@ -125,6 +131,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
     const helped = !!help;
     const teaching = s.type === "sayEn" || s.type === "sayPt";
     tone(ok);
+    if (!ok) struggled.current.add(s.word.id);
     // Teaching mistakes are practice, not failures: stay put without adding a red mark.
     if (ok || !teaching) recordAnswer(s.word.id, ok, helped || teaching);
     setFb({ ok, heard });
@@ -155,6 +162,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
     setConfirm(null);
     if (ok || isTeaching || miss !== null) return answer(ok, heard);
     tone(false);
+    struggled.current.add(s!.word.id);
     setMiss(heard ?? "");
   }
 
@@ -176,7 +184,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
     const teaching = s.type === "sayEn" || s.type === "sayPt";
     setFb(null);
     if (fb && !fb.ok && teaching) return;
-    if (i + 1 >= queue.length) onFinish({ wrongIds: wrong, correct, total: queue.length });
+    if (i + 1 >= queue.length) onFinish({ wrongIds: wrong, struggledIds: [...struggled.current], correct, total: queue.length });
     else setI(i + 1);
   }
 
@@ -188,7 +196,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
   }[s.type];
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex flex-1 flex-col" data-word-id={s.word.id} data-step-type={s.type}>
       <div className="mb-5 flex items-center gap-3">
         <div className="h-3 flex-1 overflow-hidden rounded-full bg-muted">
           <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(i / queue.length) * 100}%` }} />
@@ -200,6 +208,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
       <div className="my-5 flex flex-col items-center gap-3 text-center">
         {s.type === "sayEn" && (
           <>
+            {s.word.image || s.word.emoji ? <WordVisual word={s.word} /> : null}
             <div className="w-full overflow-hidden rounded-3xl border-2 border-primary/25 bg-card text-left shadow-[var(--shadow-pop)]">
               <div className="px-5 py-5">
                 <div className="mb-2 flex items-center justify-between gap-3 text-xs font-extrabold uppercase tracking-widest text-primary">
@@ -320,7 +329,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
               onResult={onHeard}
             />
             {allowHelp && (s.type === "listen" || s.type === "inverted") && !help && (
-              <button onClick={() => setHelp(wantsPt ? helpOptions(s.word, loc) : shuffle([s.word.en, ...shuffle(ALL_WORDS.filter((w) => w.id !== s.word.id)).slice(0, 3).map((w) => w.en)]))}
+              <button onClick={() => { struggled.current.add(s.word.id); setHelp(wantsPt ? helpOptions(s.word, loc) : shuffle([s.word.en, ...shuffle(ALL_WORDS.filter((w) => w.id !== s.word.id)).slice(0, 3).map((w) => w.en)])); }}
                 className="flex items-center gap-1 text-sm font-semibold text-muted-foreground"><HelpCircle className="h-4 w-4" />Ajuda</button>
             )}
           </>

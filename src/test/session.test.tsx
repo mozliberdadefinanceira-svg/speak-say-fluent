@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Session, lessonSteps, step } from "@/components/Session";
 import { gradeName, type Word } from "@/lib/content";
 
@@ -101,6 +101,17 @@ describe("guided spoken lesson", () => {
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
     expect(screen.queryByText("Você tentava dizer qual destas?")).not.toBeInTheDocument();
     expect(screen.getByText("Não foi desta vez — tenta outra vez!")).toBeInTheDocument();
+  });
+
+  it("marks a word for confirmation even when the second try is correct", () => {
+    const onFinish = vi.fn();
+    render(<Session initial={[step("inverted", word)]} onFinish={onFinish} />);
+    fireEvent.change(screen.getByLabelText("Resposta escrita"), { target: { value: "Good morning" } });
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    fireEvent.change(screen.getByLabelText("Resposta escrita"), { target: { value: "Hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({ correct: 1, struggledIds: [word.id] }));
   });
 });
 

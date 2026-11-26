@@ -47,7 +47,7 @@ function Exam() {
 
       {phase === "intro" && (
         <Center emoji="🏆" title="Exame final">
-          {!allTopicsDone ? <p>Conclui todas as lições da {gradeName(n, p.locale)} primeiro.</p> : weak.length ? (
+          {!allTopicsDone ? <p>Conclui e confirma o domínio de todos os temas da {gradeName(n, p.locale)} primeiro.</p> : weak.length ? (
             <>
               <p>Antes do exame, uma limpeza rápida: {weak.length} expressão(ões) ainda não estão 🟢 dominadas.</p>
               <Btn onClick={() => { setSteps(drillSteps(weak)); setPhase("cleanup"); }}>Começar limpeza</Btn>

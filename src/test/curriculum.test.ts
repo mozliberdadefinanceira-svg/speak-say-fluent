@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_WORDS, LEVELS, levelWords } from "@/lib/content";
+import { ALL_WORDS, LEVELS, levelWords, topicLabel } from "@/lib/content";
 import { DEFAULT, levelUnlocked } from "@/lib/progress";
 
 describe("complete learning path", () => {
@@ -30,6 +30,11 @@ describe("complete learning path", () => {
     expect(levelWords(2).some((word) => word.en === "Call an ambulance")).toBe(true);
     expect(levelWords(9).some((word) => word.en === "I am gonna leave")).toBe(true);
     expect(levelWords(10).some((word) => word.en === "Now I can follow the conversation")).toBe(true);
+  });
+
+  it("names themes without exposing dry numeric substep ids", () => {
+    expect(topicLabel(LEVELS[0]!.topics[0]!)).toBe("Tema 1: Cumprimentos");
+    expect(topicLabel(LEVELS[0]!.topics[0]!)).not.toContain("1.1");
   });
 
   it("keeps the final module locked until the ninth exam is passed", () => {

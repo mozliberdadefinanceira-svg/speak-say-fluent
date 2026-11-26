@@ -11,3 +11,8 @@
 - [x] Adicionar guia fonético aproximado, áudio normal/pausado e destaque sincronizado das palavras.
 - [x] Testar as regras e o fluxo no navegador, com áudio simulado e respostas por teclado.
 - [x] Classes (MZ) / Séries (BR), confirmação de respostas quase certas e 2 tentativas por exercício.
+- [x] Criar objetos pessoais com quatro itens iniciais, fotos, tradução editável, voz e guia fonético.
+- [x] Adicionar aquecimento diário e misturar 1–2 objetos pessoais nas práticas.
+- [x] Substituir números das subetapas por temas nomeados em toda a navegação.
+- [x] Bloquear o tema seguinte após tropeços até uma rodada de confirmação com 100% sem ajuda.
+- [x] Testar regras e fluxos novos no navegador e guardar as alterações.

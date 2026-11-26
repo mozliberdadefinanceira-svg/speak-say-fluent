@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AquecimentoRouteImport } from './routes/aquecimento'
 import { Route as CoisasRouteImport } from './routes/coisas'
 import { Route as DefinicoesRouteImport } from './routes/definicoes'
 import { Route as JogosRouteImport } from './routes/jogos'
@@ -19,6 +20,11 @@ import { Route as LicaoIdRouteImport } from './routes/licao.$id'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AquecimentoRoute = AquecimentoRouteImport.update({
+  id: '/aquecimento',
+  path: '/aquecimento',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CoisasRoute = CoisasRouteImport.update({
@@ -49,6 +55,7 @@ const LicaoIdRoute = LicaoIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/aquecimento': typeof AquecimentoRoute
   '/coisas': typeof CoisasRoute
   '/definicoes': typeof DefinicoesRoute
   '/jogos': typeof JogosRoute
@@ -57,6 +64,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/aquecimento': typeof AquecimentoRoute
   '/coisas': typeof CoisasRoute
   '/definicoes': typeof DefinicoesRoute
   '/jogos': typeof JogosRoute
@@ -66,6 +74,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/aquecimento': typeof AquecimentoRoute
   '/coisas': typeof CoisasRoute
   '/definicoes': typeof DefinicoesRoute
   '/jogos': typeof JogosRoute
@@ -75,13 +84,26 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/coisas' | '/definicoes' | '/jogos' | '/exame/$level' | '/licao/$id'
+    | '/'
+    | '/aquecimento'
+    | '/coisas'
+    | '/definicoes'
+    | '/jogos'
+    | '/exame/$level'
+    | '/licao/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/coisas' | '/definicoes' | '/jogos' | '/exame/$level' | '/licao/$id'
+    | '/'
+    | '/aquecimento'
+    | '/coisas'
+    | '/definicoes'
+    | '/jogos'
+    | '/exame/$level'
+    | '/licao/$id'
   id:
     | '__root__'
     | '/'
+    | '/aquecimento'
     | '/coisas'
     | '/definicoes'
     | '/jogos'
@@ -91,6 +113,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AquecimentoRoute: typeof AquecimentoRoute
   CoisasRoute: typeof CoisasRoute
   DefinicoesRoute: typeof DefinicoesRoute
   JogosRoute: typeof JogosRoute
@@ -105,6 +128,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/aquecimento': {
+      id: '/aquecimento'
+      path: '/aquecimento'
+      fullPath: '/aquecimento'
+      preLoaderRoute: typeof AquecimentoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/coisas': {
@@ -147,6 +177,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AquecimentoRoute: AquecimentoRoute,
   CoisasRoute: CoisasRoute,
   DefinicoesRoute: DefinicoesRoute,
   JogosRoute: JogosRoute,

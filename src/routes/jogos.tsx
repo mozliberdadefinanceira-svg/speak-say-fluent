@@ -6,6 +6,7 @@ import { MicButton } from "@/components/Session";
 import { ALL_WORDS, SENTENCES, helpOptions, ptOf, ptAnswers, shuffle } from "@/lib/content";
 import { isMatch, speak, speechLang, tone } from "@/lib/speech";
 import { useProgress, update } from "@/lib/progress";
+import { getPersonalItems, selectPersonalItems } from "@/lib/personal";
 
 export const Route = createFileRoute("/jogos")({
   head: () => ({ meta: [
@@ -48,7 +49,10 @@ function QuickChoice({ onExit }: { onExit: () => void }) {
   const { locale } = useProgress();
   const [round, setRound] = useState(0);
   const [pts, setPts] = useState(0);
-  const [words] = useState(() => shuffle(ALL_WORDS).slice(0, 8));
+  const [words] = useState(() => shuffle([
+    ...shuffle(ALL_WORDS).slice(0, 6),
+    ...selectPersonalItems(getPersonalItems(), 2),
+  ]));
   const [fb, setFb] = useState<boolean | null>(null);
   const w = words[round];
   const [opts, setOpts] = useState<string[]>([]);

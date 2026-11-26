@@ -64,3 +64,7 @@ export const topicUnlocked = (p: Progress, topicId: string) => {
   return i === 0 || p.topicsDone.includes(lvl.topics[i - 1]!.id);
 };
 export const PASS_RATE = 0.8;
+
+/** A confirmation round unlocks the next topic only with no misses, help or second tries. */
+export const confirmationPassed = (r: { correct: number; total: number; struggledIds: string[] }) =>
+  r.total > 0 && r.correct === r.total && r.struggledIds.length === 0;

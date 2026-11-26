@@ -1,23 +1,30 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronDown, Lock, Play, Trophy } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronDown, Flame, Lock, Play, Trophy, Volume2, X } from "lucide-react";
 import { Shell, Dot } from "@/components/Shell";
-import { LEVELS, levelWords, ptOf, gradeName } from "@/lib/content";
+import { WordVisual } from "@/components/WordVisual";
+import { LEVELS, levelWords, ptOf, gradeName, topicLabel } from "@/lib/content";
 import { useProgress, levelUnlocked, topicUnlocked, levelMastery, statusOf } from "@/lib/progress";
+import { dailyPersonalItems, dismissWarmup, getPersonalItems, warmupDue } from "@/lib/personal";
+import { pronunciationGuide } from "@/lib/pronunciation";
+import { speak } from "@/lib/speech";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
     { title: "NanoLingo — Do zero à conversa em inglês" },
-    { name: "description", content: "Uma trilha completa de inglês americano: 10 etapas, 60 lições por voz, da primeira palavra aos filmes sem legendas." },
+    { name: "description", content: "Uma trilha completa de inglês americano: 10 classes ou séries, 60 temas por voz, da primeira palavra aos filmes sem legendas." },
     { property: "og:title", content: "NanoLingo — Do zero à conversa em inglês" },
     { property: "og:description", content: "Aprende inglês americano com a tua voz e chega às conversas e aos filmes." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
-  ]}),
+  ] }),
   component: Home,
 });
 
 function Home() {
   const p = useProgress();
+  const [showWarmup, setShowWarmup] = useState(false);
+  useEffect(() => { setShowWarmup(warmupDue()); }, []);
   const allTopics = LEVELS.flatMap((l) => l.topics);
   const current = allTopics.find((t) => topicUnlocked(p, t.id) && !p.topicsDone.includes(t.id));
   const nextExam = LEVELS.find((l) => levelUnlocked(p, l.n) && !p.examsPassed.includes(l.n))?.n;
@@ -41,10 +48,10 @@ function Home() {
       <section className="mb-8 rounded-3xl bg-primary p-6 text-primary-foreground shadow-[var(--shadow-pop)]">
         <p className="text-sm font-semibold opacity-80">Hoje para você</p>
         <h2 className="mt-1 font-display text-2xl font-bold leading-tight">
-          {current ? `${current.emoji} ${current.id} ${current.title}` : finished ? "Trilha concluída!" : "Hora do exame!"}
+          {current ? `${current.emoji} ${topicLabel(current)}` : finished ? "Trilha concluída!" : "Hora do exame!"}
         </h2>
         <p className="mt-1 text-sm opacity-90">
-          {current ? `${current.words.length} expressões · ~5 min` : finished ? "Já tens as ferramentas para continuar a praticar com o mundo real." : "Mostra o que aprendeste e abre a próxima etapa."}
+          {current ? `${current.words.length} expressões + objetos pessoais · ~5 min` : finished ? "Já tens as ferramentas para continuar a praticar com o mundo real." : "Mostra o que aprendeste e abre a próxima etapa."}
           {review > 0 && ` · ${review} para rever`}
         </p>
         {current ? (
@@ -64,7 +71,7 @@ function Home() {
 
       <div className="mb-5">
         <h2 className="font-display text-2xl font-bold">A tua trilha completa</h2>
-        <p className="text-sm text-muted-foreground">10 etapas · 60 lições · 360 expressões úteis. Abre qualquer etapa para ver o que vais aprender.</p>
+        <p className="text-sm text-muted-foreground">10 etapas · 60 temas · 360 expressões úteis. Abre qualquer etapa para ver o que vais aprender.</p>
       </div>
 
       {LEVELS.map((l) => {
@@ -79,13 +86,13 @@ function Home() {
               <span className="min-w-0 flex-1">
                 <span className="block text-xs font-bold uppercase tracking-wide text-primary">{gradeName(l.n, p.locale)} · {l.stage}</span>
                 <span className="block font-display text-lg font-bold leading-tight">{l.title}</span>
-                <span className="mt-1 block text-xs text-muted-foreground">{l.topics.length} lições · {levelWords(l.n).length} expressões{open && mastery > 0 ? ` · ${Math.round(mastery * 100)}% dominado` : ""}</span>
+                <span className="mt-1 block text-xs text-muted-foreground">{l.topics.length} temas · {levelWords(l.n).length} expressões{open && mastery > 0 ? ` · ${Math.round(mastery * 100)}% dominado` : ""}</span>
               </span>
               <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
             </summary>
             <div className="border-t border-border px-3 pb-3 pt-3">
               <p className="mb-4 px-1 text-sm text-muted-foreground">{l.goal}</p>
-              {!open && <p className="mb-3 rounded-2xl bg-muted px-3 py-2 text-xs font-semibold text-muted-foreground">Passa no exame da {gradeName(l.n - 1, p.locale)} para praticar estas lições.</p>}
+              {!open && <p className="mb-3 rounded-2xl bg-muted px-3 py-2 text-xs font-semibold text-muted-foreground">Passa no exame da {gradeName(l.n - 1, p.locale)} para praticar estes temas.</p>}
               <div className="space-y-2">
                 {l.topics.map((t) => {
                   const tOpen = topicUnlocked(p, t.id);
@@ -93,7 +100,7 @@ function Home() {
                     <div className={`flex items-center gap-3 rounded-2xl border-2 p-3 ${tOpen ? "border-border bg-card" : "border-transparent bg-muted/60"}`}>
                       <span className="text-2xl">{t.emoji}</span>
                       <div className="min-w-0 flex-1">
-                        <p className="font-bold">{t.id} {t.title}</p>
+                        <p className="font-bold">{topicLabel(t)}</p>
                         <p className="line-clamp-2 text-xs text-muted-foreground">{open ? t.words.map((word) => ptOf(word, p.locale)).join(" · ") : `${t.words.length} expressões para praticar`}</p>
                       </div>
                       {tOpen ? <span className="flex max-w-12 flex-wrap justify-end gap-0.5 text-xs">{t.words.map((word) => <Dot key={word.id} s={statusOf(p, word.id)} />)}</span> : <Lock className="h-4 w-4 shrink-0 text-muted-foreground" />}
@@ -113,6 +120,34 @@ function Home() {
           </details>
         );
       })}
+      {showWarmup && <WarmupCard onDismiss={() => { dismissWarmup(); setShowWarmup(false); }} />}
     </Shell>
+  );
+}
+
+function WarmupCard({ onDismiss }: { onDismiss: () => void }) {
+  const p = useProgress();
+  const items = dailyPersonalItems(getPersonalItems());
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-background/95 px-5 py-8" role="dialog" aria-modal="true" aria-labelledby="warmup-title">
+      <div className="mx-auto max-w-md rounded-3xl border-2 border-primary/25 bg-card p-5 shadow-[var(--shadow-pop)]">
+        <div className="flex items-start justify-between gap-3">
+          <div><p className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-primary"><Flame className="h-5 w-5" />1 minuto</p><h2 id="warmup-title" className="mt-1 font-display text-3xl font-bold">Aquecimento do Dia</h2></div>
+          <button onClick={onDismiss} aria-label="Deixar para depois" className="rounded-full bg-muted p-2 text-muted-foreground"><X className="h-5 w-5" /></button>
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">Primeiro aprende e repete; só depois vêm os testes.</p>
+        <div className="mt-4 space-y-3">
+          {items.map((item) => (
+            <div key={item.id} className="flex items-center gap-3 rounded-2xl bg-secondary p-3 text-secondary-foreground">
+              <WordVisual word={item} size="small" />
+              <div className="min-w-0 flex-1"><p className="font-display text-xl font-bold">{item.en}</p><p className="text-sm">{ptOf(item, p.locale)}</p><p className="text-xs font-bold text-primary">{pronunciationGuide(item.en)}</p></div>
+              <button onClick={() => speak(item.en)} aria-label={`Ouvir ${item.en}`} className="grid h-11 w-11 place-items-center rounded-full bg-primary text-primary-foreground"><Volume2 className="h-5 w-5" /></button>
+            </div>
+          ))}
+        </div>
+        <Link to="/aquecimento" className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-4 font-bold text-primary-foreground"><Flame className="h-5 w-5" />Começar aquecimento</Link>
+        <button onClick={onDismiss} className="mt-3 w-full text-sm font-semibold text-muted-foreground">Deixar para depois</button>
+      </div>
+    </div>
   );
 }
