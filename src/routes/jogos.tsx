@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Volume2 } from "lucide-react";
 import { Shell } from "@/components/Shell";
 import { MicButton } from "@/components/Session";
 import { ALL_WORDS, SENTENCES, helpOptions, ptOf, ptAnswers, shuffle } from "@/lib/content";
 import { isMatch, speak, speechLang, tone } from "@/lib/speech";
 import { useProgress, update } from "@/lib/progress";
+import { FEVER_CARD_SECONDS, FEVER_ROUND_SECONDS, feverMultiplier, feverPoints, isFever } from "@/lib/fever";
 import { getPersonalItems, selectPersonalItems } from "@/lib/personal";
 
 export const Route = createFileRoute("/jogos")({
@@ -21,17 +22,19 @@ export const Route = createFileRoute("/jogos")({
 });
 
 function Games() {
-  const [g, setG] = useState<null | "qc" | "sb">(null);
+  const [g, setG] = useState<null | "qc" | "sb" | "fr">(null);
   return (
     <Shell>
       <h1 className="mb-6 font-display text-3xl font-bold">Minijogos</h1>
       {!g && (
         <div className="space-y-3">
+          <Card onClick={() => setG("fr")} emoji="🔥" title="Fever Rush" text="45 segundos, combos e multiplicadores até 5x!" />
           <Card onClick={() => setG("qc")} emoji="⚡" title="Quick Choice falado" text="Ouve em inglês e diz a opção certa." />
           <Card onClick={() => setG("sb")} emoji="🧩" title="Construtor de Frases" text="Monta a frase e diz em voz alta." />
         </div>
       )}
       {g === "qc" && <QuickChoice onExit={() => setG(null)} />}
+      {g === "fr" && <FeverRush onExit={() => setG(null)} />}
       {g === "sb" && <Builder onExit={() => setG(null)} />}
     </Shell>
   );
@@ -120,6 +123,94 @@ function End({ pts, total, onExit }: { pts: number; total: number; onExit: () =>
       <div className="text-6xl">🎯</div>
       <h2 className="font-display text-3xl font-bold">{pts}/{total}</h2>
       <button onClick={onExit} className="w-full rounded-2xl bg-primary py-4 font-bold text-primary-foreground">Voltar aos jogos</button>
+    </div>
+  );
+}
+
+function FeverRush({ onExit }: { onExit: () => void }) {
+  const { locale, feverHigh = 0 } = useProgress();
+  const [run, setRun] = useState(0);
+  const [time, setTime] = useState(FEVER_ROUND_SECONDS);
+  const [cardTime, setCardTime] = useState(FEVER_CARD_SECONDS);
+  const [score, setScore] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [best, setBest] = useState(0);
+  const [i, setI] = useState(0);
+  const [flash, setFlash] = useState<null | boolean>(null);
+  const [deck, setDeck] = useState(() => shuffle(ALL_WORDS));
+  const [opts, setOpts] = useState<string[]>([]);
+  const prevHigh = useRef(feverHigh);
+  const over = time <= 0;
+  const w = deck[i % deck.length]!;
+  const fever = isFever(combo);
+
+  useEffect(() => { setOpts(helpOptions(w, locale)); setCardTime(FEVER_CARD_SECONDS); speak(w.en); }, [i, run]);
+  useEffect(() => {
+    if (over) return;
+    const t = setInterval(() => { setTime((x) => x - 1); setCardTime((c) => c - 1); }, 1000);
+    return () => clearInterval(t);
+  }, [over, run]);
+  useEffect(() => { if (!over && cardTime <= 0) answer(false); }, [cardTime]);
+  useEffect(() => {
+    if (over && score > prevHigh.current) update((p) => ({ ...p, feverHigh: score, xp: p.xp + Math.round(score / 10) }));
+    else if (over) update((p) => ({ ...p, xp: p.xp + Math.round(score / 10) }));
+  }, [over]);
+
+  function answer(ok: boolean) {
+    if (over) return;
+    tone(ok); setFlash(ok);
+    setTimeout(() => setFlash(null), 250);
+    if (ok) { setScore((s) => s + feverPoints(combo)); setCombo(combo + 1); setBest(Math.max(best, combo + 1)); }
+    else setCombo(0);
+    setI((x) => x + 1);
+  }
+  function restart() {
+    prevHigh.current = Math.max(prevHigh.current, score);
+    setDeck(shuffle(ALL_WORDS)); setScore(0); setCombo(0); setBest(0); setI(0); setTime(FEVER_ROUND_SECONDS); setRun((r) => r + 1);
+  }
+
+  if (over) {
+    const high = prevHigh.current;
+    const record = score > high;
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+        <div className="text-6xl">{record ? "🏆" : "🔥"}</div>
+        <p className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Pontuação</p>
+        <h2 className="font-display text-6xl font-bold text-primary">{score}</h2>
+        <p className="font-semibold">Recorde: {Math.max(high, score)} · Melhor combo: {best}</p>
+        <p className="rounded-2xl bg-secondary px-4 py-3 font-bold">
+          {record ? "Novo recorde! Consegues ir ainda mais longe?" : high - score === 0 ? "Empataste com o teu recorde! Só falta 1 ponto." : `Faltaram apenas ${high - score} pontos para bater o teu recorde!`}
+        </p>
+        <button onClick={restart} className="w-full animate-pulse rounded-3xl bg-primary py-5 font-display text-2xl font-bold text-primary-foreground shadow-[var(--shadow-pop)]">Jogar Novamente ⚡</button>
+        <button onClick={onExit} className="w-full rounded-2xl bg-muted py-3 font-bold">Voltar aos jogos</button>
+      </div>
+    );
+  }
+  const mult = feverMultiplier(combo);
+  return (
+    <div className={`flex flex-1 flex-col items-center gap-4 rounded-3xl border-4 p-4 transition-all ${fever ? "animate-pulse border-accent shadow-[0_0_30px_var(--color-accent)]" : "border-transparent"}`}>
+      <div className="flex w-full items-center justify-between font-bold">
+        <span>⏱️ {time}s</span><span>{score} pts</span><span>🏆 {Math.max(feverHigh, prevHigh.current)}</span>
+      </div>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+        <div className="h-full bg-primary transition-all" style={{ width: `${(cardTime / FEVER_CARD_SECONDS) * 100}%` }} />
+      </div>
+      <div className={`text-center transition-transform ${flash ? "scale-125" : ""}`}>
+        <p className="font-display text-5xl font-bold">{combo}×</p>
+        <p className={`text-sm font-extrabold uppercase tracking-widest ${fever ? "text-accent" : "text-muted-foreground"}`}>
+          {fever ? "🔥 MODO FEBRE 🔥" : "combo"} · {mult}x pontos
+        </p>
+      </div>
+      <button onClick={() => speak(w.en)} className={`w-full rounded-3xl border-2 bg-card p-6 text-center ${flash === false ? "border-destructive" : flash ? "border-success" : "border-border"}`}>
+        <span className="block font-display text-4xl font-bold">{w.en}</span>
+        <span className="mt-1 flex items-center justify-center gap-1 text-sm text-muted-foreground"><Volume2 className="h-4 w-4" />toca para ouvir</span>
+      </button>
+      <div className="grid w-full grid-cols-2 gap-2">
+        {opts.map((o) => (
+          <button key={o} onClick={() => answer(o === ptOf(w, locale))} className="rounded-2xl border-2 border-border bg-card p-4 font-bold active:scale-95">{o}</button>
+        ))}
+      </div>
+      <MicButton key={`${run}-${i}`} lang={speechLang("pt", locale)} onResult={(a) => a.length && answer(isMatch(a, ptAnswers(w)))} />
     </div>
   );
 }

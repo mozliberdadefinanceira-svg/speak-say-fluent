@@ -5,6 +5,7 @@ export type WordStat = { correct: number; wrong: number; streak: number; status:
 export type Progress = {
   locale: Locale; xp: number; streakDays: number; lastDay: string | null;
   words: Record<string, WordStat>; topicsDone: string[]; examsPassed: number[];
+  feverHigh?: number;
 };
 
 const KEY = "nanolingo:v1";
