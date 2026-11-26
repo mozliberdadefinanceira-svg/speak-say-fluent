@@ -7,6 +7,8 @@ import { ALL_WORDS, SENTENCES, helpOptions, ptOf, ptAnswers, shuffle } from "@/l
 import { isMatch, speak, speechLang, tone } from "@/lib/speech";
 import { useProgress, update } from "@/lib/progress";
 import { FEVER_CARD_SECONDS, FEVER_ROUND_SECONDS, feverMultiplier, feverPoints, isFever } from "@/lib/fever";
+import { MATCH_PAIRS, MATCH_ROUND_SECONDS, matchPoints } from "@/lib/match";
+import type { Word } from "@/lib/content";
 import { getPersonalItems, selectPersonalItems } from "@/lib/personal";
 
 export const Route = createFileRoute("/jogos")({
@@ -22,19 +24,21 @@ export const Route = createFileRoute("/jogos")({
 });
 
 function Games() {
-  const [g, setG] = useState<null | "qc" | "sb" | "fr">(null);
+  const [g, setG] = useState<null | "qc" | "sb" | "fr" | "mm">(null);
   return (
     <Shell>
       <h1 className="mb-6 font-display text-3xl font-bold">Minijogos</h1>
       {!g && (
         <div className="space-y-3">
           <Card onClick={() => setG("fr")} emoji="🔥" title="Fever Rush" text="45 segundos, combos e multiplicadores até 5x!" />
+          <Card onClick={() => setG("mm")} emoji="🧠" title="Match Madness" text="60 segundos a ligar pares inglês ↔ português!" />
           <Card onClick={() => setG("qc")} emoji="⚡" title="Quick Choice falado" text="Ouve em inglês e diz a opção certa." />
           <Card onClick={() => setG("sb")} emoji="🧩" title="Construtor de Frases" text="Monta a frase e diz em voz alta." />
         </div>
       )}
       {g === "qc" && <QuickChoice onExit={() => setG(null)} />}
       {g === "fr" && <FeverRush onExit={() => setG(null)} />}
+      {g === "mm" && <MatchMadness onExit={() => setG(null)} />}
       {g === "sb" && <Builder onExit={() => setG(null)} />}
     </Shell>
   );
@@ -211,6 +215,97 @@ function FeverRush({ onExit }: { onExit: () => void }) {
         ))}
       </div>
       <MicButton key={`${run}-${i}`} lang={speechLang("pt", locale)} onResult={(a) => a.length && answer(isMatch(a, ptAnswers(w)))} />
+    </div>
+  );
+}
+
+function MatchMadness({ onExit }: { onExit: () => void }) {
+  const { locale, matchHigh = 0 } = useProgress();
+  const pool = useRef<Word[]>([]);
+  const draw = (taken: Word[]): Word => {
+    if (!pool.current.length) pool.current = shuffle([...ALL_WORDS, ...getPersonalItems(), ...getPersonalItems()]);
+    let w = pool.current.pop()!;
+    let guard = 0;
+    while (taken.some((t) => t.id === w.id || ptOf(t, locale) === ptOf(w, locale)) && guard++ < 50) {
+      if (!pool.current.length) pool.current = shuffle(ALL_WORDS);
+      w = pool.current.pop()!;
+    }
+    return w;
+  };
+  const fresh = () => { const a: Word[] = []; for (let k = 0; k < MATCH_PAIRS; k++) a.push(draw(a)); return a; };
+  const [left, setLeft] = useState<Word[]>([]);
+  const [right, setRight] = useState<Word[]>([]);
+  const [selL, setSelL] = useState<number | null>(null);
+  const [selR, setSelR] = useState<number | null>(null);
+  const [hit, setHit] = useState<[number, number] | null>(null);
+  const [miss, setMiss] = useState<[number, number] | null>(null);
+  const [time, setTime] = useState(MATCH_ROUND_SECONDS);
+  const [score, setScore] = useState(0);
+  const [pairs, setPairs] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [best, setBest] = useState(0);
+  const [run, setRun] = useState(0);
+  const last = useRef(Date.now());
+  const prevHigh = useRef(matchHigh);
+  const over = time <= 0;
+
+  useEffect(() => { const a = fresh(); setLeft(a); setRight(shuffle(a)); last.current = Date.now(); }, [run]);
+  useEffect(() => {
+    if (over) return;
+    const t = setInterval(() => setTime((x) => x - 1), 1000);
+    return () => clearInterval(t);
+  }, [over, run]);
+  useEffect(() => {
+    if (!over) return;
+    update((p) => ({ ...p, xp: p.xp + Math.round(score / 10), ...(score > prevHigh.current ? { matchHigh: score } : {}) }));
+  }, [over]);
+
+  const tryPair = (l: number, r: number) => {
+    const ok = left[l]!.id === right[r]!.id;
+    tone(ok);
+    if (ok) {
+      const now = Date.now();
+      setScore((s) => s + matchPoints(combo, now - last.current)); last.current = now;
+      setCombo(combo + 1); setBest(Math.max(best, combo + 1)); setPairs((n) => n + 1);
+      setHit([l, r]);
+      setTimeout(() => {
+        setLeft((L) => { const others = L.filter((_, k) => k !== l); const nw = draw(others);
+          setRight((R) => R.map((x, k) => (k === r ? nw : x)));
+          return L.map((x, k) => (k === l ? nw : x)); });
+        setHit(null);
+      }, 250);
+    } else { setCombo(0); setMiss([l, r]); setTimeout(() => setMiss(null), 350); }
+    setSelL(null); setSelR(null);
+  };
+  const pickL = (k: number) => { if (hit) return; speak(left[k]!.en); if (selR !== null) tryPair(k, selR); else setSelL(k); };
+  const pickR = (k: number) => { if (hit) return; if (selL !== null) tryPair(selL, k); else setSelR(k); };
+  const restart = () => { prevHigh.current = Math.max(prevHigh.current, score); setScore(0); setPairs(0); setCombo(0); setBest(0); setTime(MATCH_ROUND_SECONDS); setSelL(null); setSelR(null); setRun((x) => x + 1); };
+
+  if (over) {
+    const high = prevHigh.current; const record = score > high;
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+        <div className="text-6xl">{record ? "🏆" : "🧠"}</div>
+        <h2 className="font-display text-6xl font-bold text-primary">{score}</h2>
+        <p className="font-semibold">Pares: {pairs} · Melhor combo: {best} · Recorde: {Math.max(high, score)}</p>
+        <p className="rounded-2xl bg-secondary px-4 py-3 font-bold">{record ? "Novo recorde!" : `Faltaram ${high - score} pontos para o teu recorde!`}</p>
+        <button onClick={restart} className="w-full animate-pulse rounded-3xl bg-primary py-5 font-display text-2xl font-bold text-primary-foreground shadow-[var(--shadow-pop)]">Jogar Novamente ⚡</button>
+        <button onClick={onExit} className="w-full rounded-2xl bg-muted py-3 font-bold">Voltar aos jogos</button>
+      </div>
+    );
+  }
+  const cls = (sel: boolean, h: boolean, m: boolean) =>
+    `min-h-16 rounded-2xl border-2 p-3 text-center font-bold transition-all ${h ? "scale-105 border-success bg-success/20 opacity-0" : m ? "animate-shake border-destructive bg-destructive/10" : sel ? "border-primary bg-primary/10" : "border-border bg-card"}`;
+  return (
+    <div className="flex flex-1 flex-col gap-4">
+      <div className="flex items-center justify-between font-bold">
+        <span>⏱️ {time}s</span><span>{combo}× combo</span><span>{score} pts</span>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2">{left.map((w, k) => <button key={k} onClick={() => pickL(k)} className={`w-full ${cls(selL === k, hit?.[0] === k, miss?.[0] === k)}`}>{w.en}</button>)}</div>
+        <div className="space-y-2">{right.map((w, k) => <button key={k} onClick={() => pickR(k)} className={`w-full ${cls(selR === k, hit?.[1] === k, miss?.[1] === k)}`}>{ptOf(w, locale)}</button>)}</div>
+      </div>
+      <p className="text-center text-sm text-muted-foreground">🏆 Recorde: {Math.max(matchHigh, prevHigh.current)}</p>
     </div>
   );
 }

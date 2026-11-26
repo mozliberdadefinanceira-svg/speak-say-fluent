@@ -163,3 +163,4 @@
 
 @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
 body { font-family: var(--font-sans); }
+@utility animate-shake { animation: shake 0.3s ease-in-out; }
