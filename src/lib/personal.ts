@@ -1,15 +1,22 @@
 import { useSyncExternalStore } from "react";
 import type { Locale, Word } from "./content";
-import { normalize } from "./speech";
+import { normalize, recognitionAlternatives } from "./speech";
 
 export type PersonalItem = Word & { custom?: boolean };
 
 export const DEFAULT_PERSONAL_ITEMS: PersonalItem[] = [
-  { id: "personal-phone", en: "Cell phone", pt: "Telemóvel", br: "Celular", alt: ["telefone"], emoji: "📱" },
-  { id: "personal-water", en: "Water", pt: "Água", emoji: "💧" },
-  { id: "personal-key", en: "Key", pt: "Chave", emoji: "🔑" },
-  { id: "personal-bed", en: "Bed", pt: "Cama", emoji: "🛏️" },
+  { id: "personal-phone", en: "Cell phone", pt: "Telemóvel", br: "Celular", alt: ["telefone", ...recognitionAlternatives("Telemóvel"), ...recognitionAlternatives("Celular")], altEn: recognitionAlternatives("Cell phone"), emoji: "📱" },
+  { id: "personal-water", en: "Water", pt: "Água", alt: recognitionAlternatives("Água"), altEn: recognitionAlternatives("Water"), emoji: "💧" },
+  { id: "personal-key", en: "Key", pt: "Chave", alt: recognitionAlternatives("Chave"), altEn: recognitionAlternatives("Key"), emoji: "🔑" },
+  { id: "personal-bed", en: "Bed", pt: "Cama", alt: recognitionAlternatives("Cama"), altEn: recognitionAlternatives("Bed"), emoji: "🛏️" },
 ];
+
+function withRecognitionVariants(item: PersonalItem): PersonalItem {
+  return { ...item,
+    alt: [...new Set([...(item.alt ?? []), ...recognitionAlternatives(item.pt), ...recognitionAlternatives(item.br ?? item.pt)])],
+    altEn: [...new Set([...(item.altEn ?? []), ...recognitionAlternatives(item.en)])],
+  };
+}
 
 const CUSTOM_KEY = "nanolingo:personal:v1";
 const WARMUP_KEY = "nanolingo:warmup-day:v1";
@@ -24,7 +31,7 @@ function readCustom(): PersonalItem[] {
     customCache = Array.isArray(value)
       ? value.filter((item): item is PersonalItem => !!item && typeof item === "object" &&
           "id" in item && "en" in item && "pt" in item &&
-          typeof item.id === "string" && typeof item.en === "string" && typeof item.pt === "string")
+          typeof item.id === "string" && typeof item.en === "string" && typeof item.pt === "string").map(withRecognitionVariants)
       : [];
   } catch {
     customCache = [];
@@ -50,7 +57,7 @@ export function usePersonalItems() {
 }
 
 export function addPersonalItem(item: PersonalItem) {
-  const next = [...readCustom(), { ...item, custom: true }];
+  const next = [...readCustom(), withRecognitionVariants({ ...item, custom: true })];
   localStorage.setItem(CUSTOM_KEY, JSON.stringify(next));
   customCache = next;
   itemsCache = [...DEFAULT_PERSONAL_ITEMS, ...next];
@@ -93,10 +100,10 @@ export function translateObjectName(name: string): string | null {
 }
 
 export function createPersonalItem(name: string, english: string, image?: string): PersonalItem {
-  return {
+  return withRecognitionVariants({
     id: `personal-custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     en: english.trim(), pt: name.trim(), ...(image ? { image } : {}), emoji: "📦", custom: true,
-  };
+  });
 }
 
 export function selectPersonalItems(items: PersonalItem[], count = 2): PersonalItem[] {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Volume2, Snail, HelpCircle, Check, X, Keyboard, ArrowRight } from "lucide-react";
-import { type Word, ptOf, ptAnswers, helpOptions, shuffle, ALL_WORDS } from "@/lib/content";
+import { type Word, ptOf, ptAnswers, enAnswers, helpOptions, shuffle, ALL_WORDS } from "@/lib/content";
 import { speak, listen, matchKind, recognitionSupported, speechLang, tone } from "@/lib/speech";
 import { useProgress, recordAnswer, statusOf } from "@/lib/progress";
 import { PronunciationGuide } from "@/components/PronunciationGuide";
@@ -124,7 +124,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
   if (!s) return null;
   const pt = ptOf(s.word, loc);
   const wantsPt = s.type === "sayPt" || s.type === "listen";
-  const accepted = wantsPt ? ptAnswers(s.word) : [s.word.en];
+  const accepted = wantsPt ? ptAnswers(s.word) : enAnswers(s.word);
 
   function answer(ok: boolean, heard?: string) {
     if (!s) return;

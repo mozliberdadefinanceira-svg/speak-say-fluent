@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { isMatch, matchKind, normalize } from "@/lib/speech";
+
+describe("short spoken answers", () => {
+  it.each([
+    ["a bed", "bed"], ["an bed", "bed"], ["the key", "key"],
+    ["a cama", "cama"], ["o celular", "celular"], ["um telemóvel", "telemóvel"],
+    ["uma chave", "chave"], ["a água", "água"],
+  ])("ignores the initial article in %s", (heard, answer) => {
+    expect(matchKind([heard], [answer])).toBe("exact");
+    expect(isMatch([heard], [answer])).toBe(true);
+  });
+
+  it.each([
+    ["bad", "bed"], ["ki", "key"], ["kee", "key"], ["calma", "cama"],
+    ["chama", "cama"], ["xave", "chave"], ["chavi", "chave"],
+    ["sell phone", "cell phone"], ["uóder", "water"], ["uma xave", "chave"],
+  ])("accepts the known transcription %s for %s", (heard, answer) => {
+    expect(matchKind([heard], [answer])).toBe("exact");
+    expect(isMatch([heard], [answer])).toBe(true);
+  });
+
+  it("asks for confirmation for unlisted one-edit short answers", () => {
+    expect(matchKind(["ke"], ["key"])).toBe("close");
+    expect(matchKind(["cat"], ["car"])).toBe("close");
+  });
+
+  it.each([["good morning", "bed"], ["hello", "key"], ["cama", "bed"], ["bed", "cama"], ["keyboard", "key"], ["bedding", "bed"]])(
+    "does not accept the unrelated answer %s for %s", (heard, answer) => {
+      expect(matchKind([heard], [answer])).not.toBe("exact");
+      expect(isMatch([heard], [answer])).toBe(false);
+    },
+  );
+
+  it("keeps ordinary normalization and standalone articles intact", () => {
+    expect(normalize("A Água!")).toBe("a agua");
+    expect(normalize("A Água!", { ignoreArticles: true })).toBe("agua");
+    expect(normalize("a", { ignoreArticles: true })).toBe("a");
+    expect(matchKind([""], ["bed"])).toBe("wrong");
+  });
+});

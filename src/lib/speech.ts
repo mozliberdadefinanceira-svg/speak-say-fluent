@@ -1,29 +1,55 @@
 import { type Locale } from "./content";
 
-export function normalize(s: string) {
-  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+export function normalize(s: string, opts: { ignoreArticles?: boolean } = {}) {
+  const normalized = s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  // Preserve standalone articles and normalisation used outside answer matching.
+  return opts.ignoreArticles ? normalized.replace(/^(?:a|an|the|o|os|as|um|uma|uns|umas)\s+/, "") : normalized;
 }
 
 function lev(a: string, b: string) {
-  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)] as number[]);
-  for (let j = 1; j <= b.length; j++) d[0]![j] = j;
-  for (let i = 1; i <= a.length; i++)
-    for (let j = 1; j <= b.length; j++)
-      d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
-  return d[a.length]![b.length]!;
+  let previous = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= b.length; j++) {
+      current[j] = Math.min((previous[j] ?? 0) + 1, (current[j - 1] ?? 0) + 1,
+        (previous[j - 1] ?? 0) + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    previous = current;
+  }
+  return previous[b.length] ?? a.length;
+}
+
+/** Bounded, directional Web Speech transcriptions, not pronunciation teaching guides. */
+const RECOGNITION_VARIANTS: Record<string, string[]> = {
+  bed: ["bad", "bédi", "bedi"], key: ["ki", "kee", "qui"],
+  cama: ["calma", "chama"], chave: ["xave", "chavi", "xavi"],
+  "cell phone": ["cellphone", "cel phone", "sel foun", "sell phone"],
+  phone: ["fone", "foun"], water: ["woter", "uóter", "uóder", "wader"],
+  telemovel: ["tele móvel", "telemovel"], celular: ["celula", "selular"],
+  agua: ["água", "agua", "águah"],
+};
+
+export function recognitionAlternatives(text: string): string[] {
+  return RECOGNITION_VARIANTS[normalize(text, { ignoreArticles: true })] ?? [];
+}
+
+function exactAnswer(heard: string, accepted: string): boolean {
+  const variants = [accepted, ...recognitionAlternatives(accepted)]
+    .map((value) => normalize(value, { ignoreArticles: true })).filter(Boolean);
+  return variants.some((value) => heard === value || ` ${heard} `.includes(` ${value} `));
 }
 
 /** True when any heard alternative matches any accepted answer (tolerant to small slips). */
 export function isMatch(heard: string[], accepted: string[], opts: { teaching?: boolean } = {}) {
   const threshold = opts.teaching ? 0.65 : 0.75;
   return heard.some((h) => {
-    const nh = normalize(h);
+    const nh = normalize(h, { ignoreArticles: true });
     if (!nh) return false;
     return accepted.some((a) => {
-      const na = normalize(a);
+      const na = normalize(a, { ignoreArticles: true });
       if (!na) return false;
-      if (nh === na || (na.length > 3 && nh.includes(na))) return true;
+      if (exactAnswer(nh, na)) return true;
       return 1 - lev(nh, na) / Math.max(nh.length, na.length) >= threshold;
     });
   });
@@ -36,13 +62,16 @@ const similarity = (a: string, b: string) => 1 - lev(a, b) / Math.max(a.length, 
 export function matchKind(heard: string[], accepted: string[]): MatchKind {
   let best = 0;
   for (const h of heard) {
-    const nh = normalize(h);
+    const nh = normalize(h, { ignoreArticles: true });
     if (!nh) continue;
     for (const a of accepted) {
-      const na = normalize(a);
+      const na = normalize(a, { ignoreArticles: true });
       if (!na) continue;
-      if (nh === na || ` ${nh} `.includes(` ${na} `)) return "exact";
-      best = Math.max(best, similarity(nh, na));
+      if (exactAnswer(nh, na)) return "exact";
+      const score = similarity(nh, na);
+      // One uncertain edit on a short word merits confirmation, not automatic mastery.
+      const short = !nh.includes(" ") && !na.includes(" ") && na.length >= 2 && na.length <= 5;
+      best = Math.max(best, short && lev(nh, na) === 1 ? 0.6 : score);
     }
   }
   if (best >= 0.92) return "exact";

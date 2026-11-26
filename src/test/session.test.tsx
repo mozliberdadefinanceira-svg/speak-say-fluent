@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Session, lessonSteps, step } from "@/components/Session";
 import { gradeName, type Word } from "@/lib/content";
+import { DEFAULT_PERSONAL_ITEMS } from "@/lib/personal";
 
 const word: Word = { id: "test-hello", en: "Hello", pt: "Olá" };
 
@@ -9,6 +10,17 @@ beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
 describe("guided spoken lesson", () => {
+  it.each([
+    ["personal-bed", "sayEn", "a bad"], ["personal-bed", "sayPt", "a calma"],
+    ["personal-key", "inverted", "the ki"], ["personal-key", "listen", "uma xave"],
+  ] as const)("accepts short personal answers in %s / %s", (id, type, heard) => {
+    const item = DEFAULT_PERSONAL_ITEMS.find((value) => value.id === id);
+    if (!item) throw new Error(`Missing item ${id}`);
+    render(<Session initial={[step(type, item)]} onFinish={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Resposta escrita"), { target: { value: heard } });
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    expect(JSON.parse(localStorage.getItem("nanolingo:v1") ?? "{}").words[id].correct).toBeGreaterThan(0);
+  });
   it("starts every expression with active English and Portuguese speaking, without a passive intro", () => {
     const steps = lessonSteps([word]);
 

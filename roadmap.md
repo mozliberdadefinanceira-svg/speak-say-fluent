@@ -16,3 +16,5 @@
 - [x] Substituir números das subetapas por temas nomeados em toda a navegação.
 - [x] Bloquear o tema seguinte após tropeços até uma rodada de confirmação com 100% sem ajuda.
 - [x] Testar regras e fluxos novos no navegador e guardar as alterações.
+- [x] Corrigir artigos e transcrições próximas de palavras curtas, com alternativas pessoais separadas por idioma.
+- [x] Validar reconhecimento no aquecimento e nas lições com voz simulada e executar todos os 67 testes.

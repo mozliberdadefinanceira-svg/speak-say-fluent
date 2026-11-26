@@ -1,8 +1,10 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_PERSONAL_ITEMS, clearCustomPersonalItems, dailyPersonalItems,
-  localDay, translateObjectName,
+  localDay, translateObjectName, createPersonalItem,
 } from "@/lib/personal";
+import { enAnswers, ptAnswers } from "@/lib/content";
+import { matchKind } from "@/lib/speech";
 
 beforeEach(() => {
   localStorage.clear();
@@ -10,6 +12,34 @@ beforeEach(() => {
 });
 
 describe("personal objects", () => {
+  it.each([
+    ["personal-bed", "bad", "calma"], ["personal-key", "ki", "xave"],
+    ["personal-phone", "sell phone", "selular"], ["personal-water", "uóder", "água"],
+  ])("accepts both languages separately for %s", (id, en, pt) => {
+    const item = DEFAULT_PERSONAL_ITEMS.find((value) => value.id === id);
+    if (!item) throw new Error(`Missing item ${id}`);
+    expect(matchKind([en], enAnswers(item))).toBe("exact");
+    expect(matchKind([pt], ptAnswers(item))).toBe("exact");
+    expect(matchKind([item.en], ptAnswers(item))).not.toBe("exact");
+    expect(matchKind([item.pt], enAnswers(item))).not.toBe("exact");
+  });
+
+  it("adds recognition variants to newly registered objects", () => {
+    const item = createPersonalItem("Cama", "Bed");
+    expect(item.alt).toContain("calma");
+    expect(item.altEn).toContain("bad");
+    expect(matchKind(["a bad"], enAnswers(item))).toBe("exact");
+  });
+
+  it("upgrades objects previously saved without alternatives", async () => {
+    localStorage.setItem("nanolingo:personal:v1", JSON.stringify([{ id: "old-key", pt: "Chave", en: "Key" }]));
+    vi.resetModules();
+    const { getPersonalItems } = await import("@/lib/personal");
+    const item = getPersonalItems().find((value) => value.id === "old-key");
+    if (!item) throw new Error("Saved object not loaded");
+    expect(item.altEn).toContain("ki");
+    expect(item.alt).toContain("xave");
+  });
   it("starts with the four requested practical objects", () => {
     expect(DEFAULT_PERSONAL_ITEMS.map((item) => [item.en, item.pt])).toEqual([
       ["Cell phone", "Telemóvel"], ["Water", "Água"], ["Key", "Chave"], ["Bed", "Cama"],

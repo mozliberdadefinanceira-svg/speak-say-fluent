@@ -7,6 +7,8 @@ export type Word = {
   pt: string;
   br?: string | undefined;
   alt?: string[] | undefined;
+  /** English recognition variants; kept separate from Portuguese answers. */
+  altEn?: string[] | undefined;
   /** A short real-world usage note, especially useful for idioms and reduced speech. */
   note?: string | undefined;
   /** Personal objects can have a device-local photo or an emoji visual. */
@@ -79,6 +81,7 @@ export const wordById = (id: string) => ALL_WORDS.find((x) => x.id === id)!;
 export const levelWords = (n: number) => LEVELS.find((l) => l.n === n)?.topics.flatMap((t) => t.words) ?? [];
 export const ptOf = (word: Word, loc: Locale) => (loc === "br" && word.br ? word.br : word.pt);
 export const ptAnswers = (word: Word) => [word.pt, word.br ?? word.pt, ...(word.alt ?? [])];
+export const enAnswers = (word: Word) => [word.en, ...(word.altEn ?? [])];
 
 export function shuffle<T>(a: T[]): T[] {
   const r = [...a];
