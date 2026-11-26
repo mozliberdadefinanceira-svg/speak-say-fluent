@@ -1,13 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronDown, Lock, Play, Trophy } from "lucide-react";
 import { Shell, Dot } from "@/components/Shell";
-import { LEVELS, levelWords, ptOf } from "@/lib/content";
+import { LEVELS, levelWords, ptOf, gradeName } from "@/lib/content";
 import { useProgress, levelUnlocked, topicUnlocked, levelMastery, statusOf } from "@/lib/progress";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
     { title: "NanoLingo — Do zero à conversa em inglês" },
-    { name: "description", content: "Uma trilha completa de inglês americano: 10 módulos, 60 lições por voz, da primeira palavra aos filmes sem legendas." },
+    { name: "description", content: "Uma trilha completa de inglês americano: 10 etapas, 60 lições por voz, da primeira palavra aos filmes sem legendas." },
     { property: "og:title", content: "NanoLingo — Do zero à conversa em inglês" },
     { property: "og:description", content: "Aprende inglês americano com a tua voz e chega às conversas e aos filmes." },
     { property: "og:type", content: "website" },
@@ -44,7 +44,7 @@ function Home() {
           {current ? `${current.emoji} ${current.id} ${current.title}` : finished ? "Trilha concluída!" : "Hora do exame!"}
         </h2>
         <p className="mt-1 text-sm opacity-90">
-          {current ? `${current.words.length} expressões · ~5 min` : finished ? "Já tens as ferramentas para continuar a praticar com o mundo real." : "Mostra o que aprendeste e abre o próximo módulo."}
+          {current ? `${current.words.length} expressões · ~5 min` : finished ? "Já tens as ferramentas para continuar a praticar com o mundo real." : "Mostra o que aprendeste e abre a próxima etapa."}
           {review > 0 && ` · ${review} para rever`}
         </p>
         {current ? (
@@ -64,7 +64,7 @@ function Home() {
 
       <div className="mb-5">
         <h2 className="font-display text-2xl font-bold">A tua trilha completa</h2>
-        <p className="text-sm text-muted-foreground">10 módulos · 60 lições · 360 expressões úteis. Abre qualquer módulo para ver o que vais aprender.</p>
+        <p className="text-sm text-muted-foreground">10 etapas · 60 lições · 360 expressões úteis. Abre qualquer etapa para ver o que vais aprender.</p>
       </div>
 
       {LEVELS.map((l) => {
@@ -77,7 +77,7 @@ function Home() {
                 {open ? l.n : <Lock className="h-4 w-4" />}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-xs font-bold uppercase tracking-wide text-primary">{l.stage}</span>
+                <span className="block text-xs font-bold uppercase tracking-wide text-primary">{gradeName(l.n, p.locale)} · {l.stage}</span>
                 <span className="block font-display text-lg font-bold leading-tight">{l.title}</span>
                 <span className="mt-1 block text-xs text-muted-foreground">{l.topics.length} lições · {levelWords(l.n).length} expressões{open && mastery > 0 ? ` · ${Math.round(mastery * 100)}% dominado` : ""}</span>
               </span>
@@ -85,7 +85,7 @@ function Home() {
             </summary>
             <div className="border-t border-border px-3 pb-3 pt-3">
               <p className="mb-4 px-1 text-sm text-muted-foreground">{l.goal}</p>
-              {!open && <p className="mb-3 rounded-2xl bg-muted px-3 py-2 text-xs font-semibold text-muted-foreground">Passa no exame do módulo {l.n - 1} para praticar estas lições.</p>}
+              {!open && <p className="mb-3 rounded-2xl bg-muted px-3 py-2 text-xs font-semibold text-muted-foreground">Passa no exame da {gradeName(l.n - 1, p.locale)} para praticar estas lições.</p>}
               <div className="space-y-2">
                 {l.topics.map((t) => {
                   const tOpen = topicUnlocked(p, t.id);
@@ -103,10 +103,10 @@ function Home() {
                 })}
                 {open ? (
                   <Link to="/exame/$level" params={{ level: String(l.n) }} className={`flex items-center gap-3 rounded-2xl border-2 border-dashed p-4 font-bold ${p.examsPassed.includes(l.n) ? "border-success text-success" : "border-primary text-primary"}`}>
-                    <Trophy className="h-5 w-5" /> {p.examsPassed.includes(l.n) ? "Exame aprovado ✓" : "Exame do módulo · 12 perguntas"}
+                    <Trophy className="h-5 w-5" /> {p.examsPassed.includes(l.n) ? "Exame aprovado ✓" : `Exame da ${gradeName(l.n, p.locale)} · 12 perguntas`}
                   </Link>
                 ) : (
-                  <div className="flex items-center gap-3 p-3 text-sm font-semibold text-muted-foreground"><Trophy className="h-5 w-5" /> Exame de desbloqueio no fim do módulo</div>
+                  <div className="flex items-center gap-3 p-3 text-sm font-semibold text-muted-foreground"><Trophy className="h-5 w-5" /> Exame de desbloqueio no fim da {gradeName(l.n, p.locale)}</div>
                 )}
               </div>
             </div>

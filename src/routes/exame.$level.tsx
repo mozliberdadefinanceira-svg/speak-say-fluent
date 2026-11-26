@@ -3,14 +3,14 @@ import { useState } from "react";
 import { X, Timer } from "lucide-react";
 import { Shell } from "@/components/Shell";
 import { Session, drillSteps, step, type Step } from "@/components/Session";
-import { LEVELS, levelWords, shuffle, wordById, T } from "@/lib/content";
+import { LEVELS, levelWords, shuffle, wordById, T, gradeName } from "@/lib/content";
 import { update, useProgress, levelUnlocked, statusOf, PASS_RATE } from "@/lib/progress";
 
 export const Route = createFileRoute("/exame/$level")({
   head: ({ params }) => ({ meta: [
-    { title: `Exame Nível ${params.level} — NanoLingo` },
-    { name: "description", content: "Exame final contra o cronómetro, sem ajuda, para abrir o próximo nível." },
-    { property: "og:title", content: `Exame Nível ${params.level} — NanoLingo` },
+    { title: `Exame da etapa ${params.level} — NanoLingo` },
+    { name: "description", content: "Exame final contra o cronómetro, sem ajuda, para abrir o próxima etapa." },
+    { property: "og:title", content: `Exame da etapa ${params.level} — NanoLingo` },
     { property: "og:description", content: "Exame final por voz contra o cronómetro." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
@@ -42,12 +42,12 @@ function Exam() {
     <Shell nav={false}>
       <div className="mb-4 flex items-center gap-3">
         <Link to="/" aria-label="Sair"><X /></Link>
-        <h1 className="font-display text-lg font-bold">Exame · Módulo {n}</h1>
+        <h1 className="font-display text-lg font-bold">Exame · {gradeName(n, p.locale)}</h1>
       </div>
 
       {phase === "intro" && (
         <Center emoji="🏆" title="Exame final">
-          {!allTopicsDone ? <p>Conclui todas as lições do nível primeiro.</p> : weak.length ? (
+          {!allTopicsDone ? <p>Conclui todas as lições da {gradeName(n, p.locale)} primeiro.</p> : weak.length ? (
             <>
               <p>Antes do exame, uma limpeza rápida: {weak.length} expressão(ões) ainda não estão 🟢 dominadas.</p>
               <Btn onClick={() => { setSteps(drillSteps(weak)); setPhase("cleanup"); }}>Começar limpeza</Btn>
@@ -78,8 +78,8 @@ function Exam() {
 
       {phase === "passed" && (
         <Center emoji="🥳" title="Aprovado!">
-          <p>{Math.round(score * 100)}% de acerto. {n < LEVELS.length ? `O módulo ${n + 1} está aberto.` : "Completaste a trilha: agora é praticar com o mundo real!"} +100 XP</p>
-          <Link to="/" className="w-full max-w-sm rounded-2xl bg-primary py-4 font-bold text-primary-foreground">Ver próximo nível</Link>
+          <p>{Math.round(score * 100)}% de acerto. {n < LEVELS.length ? `A ${gradeName(n + 1, p.locale)} está aberta.` : "Completaste a trilha: agora é praticar com o mundo real!"} +100 XP</p>
+          <Link to="/" className="w-full max-w-sm rounded-2xl bg-primary py-4 font-bold text-primary-foreground">Ver próxima etapa</Link>
         </Center>
       )}
 

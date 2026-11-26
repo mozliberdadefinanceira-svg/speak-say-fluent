@@ -29,6 +29,26 @@ export function isMatch(heard: string[], accepted: string[], opts: { teaching?: 
   });
 }
 
+export type MatchKind = "exact" | "close" | "wrong";
+const similarity = (a: string, b: string) => 1 - lev(a, b) / Math.max(a.length, b.length);
+
+/** exact = accepted; close = nearly identical (ask learner to confirm); wrong = unrelated. */
+export function matchKind(heard: string[], accepted: string[]): MatchKind {
+  let best = 0;
+  for (const h of heard) {
+    const nh = normalize(h);
+    if (!nh) continue;
+    for (const a of accepted) {
+      const na = normalize(a);
+      if (!na) continue;
+      if (nh === na || ` ${nh} `.includes(` ${na} `)) return "exact";
+      best = Math.max(best, similarity(nh, na));
+    }
+  }
+  if (best >= 0.92) return "exact";
+  return best >= 0.6 ? "close" : "wrong";
+}
+
 let speechRun = 0;
 
 function americanVoice(synth: SpeechSynthesis, lang: string) {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Volume2, Snail, HelpCircle, Check, X, Keyboard, ArrowRight } from "lucide-react";
 import { type Word, ptOf, ptAnswers, helpOptions, shuffle, ALL_WORDS } from "@/lib/content";
-import { speak, listen, isMatch, recognitionSupported, speechLang, tone } from "@/lib/speech";
+import { speak, listen, matchKind, recognitionSupported, speechLang, tone } from "@/lib/speech";
 import { useProgress, recordAnswer, statusOf } from "@/lib/progress";
 import { PronunciationGuide } from "@/components/PronunciationGuide";
 
@@ -98,17 +98,19 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
   const [wrong, setWrong] = useState<string[]>([]);
   const [correct, setCorrect] = useState(0);
   const [left, setLeft] = useState(timer ?? 0);
+  const [miss, setMiss] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<{ options: string[]; heard: string } | null>(null);
   const redThisSession = useRef(new Set<string>());
   const s = queue[i];
 
   useEffect(() => {
-    setHelp(null); setPicked(null); setLeft(timer ?? 0);
+    setHelp(null); setPicked(null); setLeft(timer ?? 0); setMiss(null); setConfirm(null);
     if (s && (s.type === "sayEn" || s.type === "sayPt" || s.type === "listen")) setTimeout(() => speak(s.word.en), 250);
   }, [i, s?.key]);
 
   useEffect(() => {
     if (!timer || fb || !s) return;
-    if (left <= 0) { answer(false); return; }
+    if (left <= 0) { answer(false, miss ?? undefined); return; }
     const t = setTimeout(() => setLeft((x) => x - 1), 1000);
     return () => clearTimeout(t);
   }, [left, fb, timer, s?.key]);
@@ -143,6 +145,30 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
       }
       return n;
     });
+  }
+
+  const target = wantsPt ? pt : s.word.en;
+  const isTeaching = s.type === "sayEn" || s.type === "sayPt";
+
+  /** Exercises give two tries: the first miss shows what was heard but hides the answer. */
+  function attempt(ok: boolean, heard?: string) {
+    setConfirm(null);
+    if (ok || isTeaching || miss !== null) return answer(ok, heard);
+    tone(false);
+    setMiss(heard ?? "");
+  }
+
+  function onHeard(alts: string[]) {
+    const kind = alts.length ? matchKind(alts, accepted) : "wrong";
+    if (kind === "close") {
+      const others = shuffle(ALL_WORDS.filter((w) => w.id !== s!.word.id))
+        .map((w) => (wantsPt ? ptOf(w, loc) : w.en)).filter((o) => o !== target);
+      const heardOpt = alts[0]!;
+      const pool = [heardOpt.toLowerCase() !== target.toLowerCase() ? heardOpt : others[2]!, others[0]!];
+      setConfirm({ heard: heardOpt, options: shuffle([target, ...pool.filter((o, j) => pool.indexOf(o) === j)]) });
+      return;
+    }
+    attempt(kind === "exact", alts[0]);
   }
 
   function next() {
@@ -241,14 +267,24 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
       )}
 
       <div className="mt-auto flex flex-col items-center gap-4 pb-4">
-        {fb ? (
+        {confirm && !fb ? (
+          <div className="w-full rounded-3xl border-2 border-primary/30 bg-card p-5">
+            <p className="text-center font-display text-xl font-bold">Você tentava dizer qual destas?</p>
+            <p className="mt-1 text-center text-sm text-muted-foreground">Ouvi: “{confirm.heard}”</p>
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              {confirm.options.map((o) => (
+                <button key={o} onClick={() => attempt(o === target, confirm.heard)} className="rounded-2xl border-2 border-border bg-secondary p-3 font-semibold text-secondary-foreground">{o}</button>
+              ))}
+            </div>
+          </div>
+        ) : fb ? (
           <div className={`w-full rounded-3xl border-2 p-5 ${fb.ok ? "border-success/30 bg-success/15" : "border-accent/30 bg-accent/15"}`}>
             <div className="flex items-center gap-3">
               <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${fb.ok ? "bg-success text-primary-foreground" : "bg-accent text-accent-foreground"}`}>
                 {fb.ok ? <Check className="h-6 w-6" /> : <X className="h-6 w-6" />}
               </span>
               <div className="text-left">
-                <p className="font-display text-2xl font-bold">{fb.ok ? "Muito bem!" : "Quase lá!"}</p>
+                <p className="font-display text-2xl font-bold">{fb.ok ? "Muito bem!" : isTeaching ? "Quase lá!" : "Erraste a 2ª tentativa"}</p>
                  <p className="text-sm text-muted-foreground">{fb.ok ? "Resposta confirmada" : (s.type === "sayEn" || s.type === "sayPt") ? "Sem pressa. Ouve outra vez e tenta de novo." : "Vamos repetir já já."}</p>
               </div>
             </div>
@@ -258,18 +294,30 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
                 <p className="mt-0.5 font-display text-xl font-bold">“{fb.heard}”</p>
               </div>
             )}
-            {!fb.ok && <p className="mt-3 text-left text-sm">Resposta: <b>{wantsPt ? pt : s.word.en}</b></p>}
+            {!fb.ok && (isTeaching ? <p className="mt-3 text-left text-sm">Resposta: <b>{target}</b></p> : (
+              <div className="mt-3 rounded-2xl border-2 border-success/40 bg-success/10 px-4 py-3 text-left">
+                <p className="text-xs font-bold uppercase tracking-wider text-success">Resposta correta</p>
+                <p className="font-display text-2xl font-bold">{target}</p>
+              </div>
+            ))}
             <button onClick={next} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-3 font-bold text-primary-foreground">
               {!fb.ok && (s.type === "sayEn" || s.type === "sayPt") ? "Tentar de novo" : fb.ok && s.type === "sayEn" ? "Agora o significado" : "Continuar"}<ArrowRight className="h-5 w-5" />
             </button>
           </div>
         ) : (
           <>
+            {miss !== null && (
+              <div className="w-full rounded-3xl border-2 border-accent/30 bg-accent/15 p-4 text-left">
+                <p className="font-display text-xl font-bold">Não foi desta vez — tenta outra vez!</p>
+                {miss && <p className="mt-1 text-sm">Você disse: <b>“{miss}”</b></p>}
+                <p className="mt-1 text-xs text-muted-foreground">Última tentativa: usa a tua memória.</p>
+              </div>
+            )}
             <MicButton
-              key={s.key}
+              key={`${s.key}-${miss === null ? 0 : 1}`}
               disabled={!!help && picked !== (wantsPt ? pt : s.word.en)}
               lang={speechLang(wantsPt ? "pt" : "en", loc)}
-              onResult={(alts) => answer(alts.length > 0 && isMatch(alts, accepted, { teaching: s.type === "sayEn" || s.type === "sayPt" }), alts[0])}
+              onResult={onHeard}
             />
             {allowHelp && (s.type === "listen" || s.type === "inverted") && !help && (
               <button onClick={() => setHelp(wantsPt ? helpOptions(s.word, loc) : shuffle([s.word.en, ...shuffle(ALL_WORDS.filter((w) => w.id !== s.word.id)).slice(0, 3).map((w) => w.en)]))}

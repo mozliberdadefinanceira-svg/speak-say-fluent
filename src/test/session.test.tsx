@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Session, lessonSteps, step } from "@/components/Session";
-import type { Word } from "@/lib/content";
+import { gradeName, type Word } from "@/lib/content";
 
 const word: Word = { id: "test-hello", en: "Hello", pt: "Olá" };
 
@@ -71,10 +71,42 @@ describe("guided spoken lesson", () => {
 
     fireEvent.change(screen.getByLabelText("Resposta escrita"), { target: { value: "Boa noite" } });
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    // First miss: shows what was heard, hides the answer, allows a second try.
+    expect(screen.getByText("Não foi desta vez — tenta outra vez!")).toBeInTheDocument();
+    expect(screen.queryByText("Resposta correta")).not.toBeInTheDocument();
+    expect(localStorage.getItem("nanolingo:v1")).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Resposta escrita"), { target: { value: "Boa noite" } });
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    expect(screen.getByText("Resposta correta")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continuar" })).toBeInTheDocument();
     expect(localStorage.getItem("nanolingo:v1")).toContain('"status":"red"');
 
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     expect(screen.getByText("Como se diz em inglês?")).toBeInTheDocument();
+  });
+
+  it("asks the learner to confirm a nearly identical answer among 3 options", () => {
+    render(<Session initial={[step("inverted", word)]} onFinish={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Resposta escrita"), { target: { value: "Hellong" } });
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    expect(screen.getByText("Você tentava dizer qual destas?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Hello" }));
+    expect(screen.getByText("Muito bem!")).toBeInTheDocument();
+  });
+
+  it("treats an unrelated answer as a miss without offering options", () => {
+    render(<Session initial={[step("inverted", word)]} onFinish={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Resposta escrita"), { target: { value: "Good morning" } });
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    expect(screen.queryByText("Você tentava dizer qual destas?")).not.toBeInTheDocument();
+    expect(screen.getByText("Não foi desta vez — tenta outra vez!")).toBeInTheDocument();
+  });
+});
+
+describe("regional grade names", () => {
+  it("uses Classe in Mozambique and Série in Brazil", () => {
+    expect(gradeName(1, "mz")).toBe("1ª Classe");
+    expect(gradeName(10, "br")).toBe("10ª Série");
   });
 });

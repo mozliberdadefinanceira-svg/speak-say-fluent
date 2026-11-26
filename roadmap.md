@@ -10,3 +10,4 @@
 - [x] Manter o ensino na mesma palavra até acertar, com tolerância de pronúncia; testes continuam avançando após erro.
 - [x] Adicionar guia fonético aproximado, áudio normal/pausado e destaque sincronizado das palavras.
 - [x] Testar as regras e o fluxo no navegador, com áudio simulado e respostas por teclado.
+- [x] Classes (MZ) / Séries (BR), confirmação de respostas quase certas e 2 tentativas por exercício.

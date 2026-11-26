@@ -99,6 +99,10 @@ export function helpOptions(word: Word, loc: Locale): string[] {
   return shuffle([correct, ...uniq]);
 }
 
+/** Regional name for a level: "Classe" in Mozambique, "Série" in Brazil. */
+export const gradeWord = (loc: Locale) => (loc === "br" ? "Série" : "Classe");
+export const gradeName = (n: number, loc: Locale) => `${n}ª ${gradeWord(loc)}`;
+
 export const T = {
   mz: { user: "utilizador", fail: "Não passaste desta vez", you: "tu", settingsLang: "Português de Moçambique" },
   br: { user: "usuário", fail: "Não foi dessa vez", you: "você", settingsLang: "Português do Brasil" },
