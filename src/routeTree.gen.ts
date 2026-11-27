@@ -15,6 +15,7 @@ import { Route as CoisasRouteImport } from './routes/coisas'
 import { Route as DefinicoesRouteImport } from './routes/definicoes'
 import { Route as DialogosRouteImport } from './routes/dialogos'
 import { Route as JogosRouteImport } from './routes/jogos'
+import { Route as MissaoRouteImport } from './routes/missao'
 import { Route as RevisaoRouteImport } from './routes/revisao'
 import { Route as DialogoIdRouteImport } from './routes/dialogo.$id'
 import { Route as ExameLevelRouteImport } from './routes/exame.$level'
@@ -50,6 +51,11 @@ const DialogosRoute = DialogosRouteImport.update({
 const JogosRoute = JogosRouteImport.update({
   id: '/jogos',
   path: '/jogos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MissaoRoute = MissaoRouteImport.update({
+  id: '/missao',
+  path: '/missao',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RevisaoRoute = RevisaoRouteImport.update({
@@ -90,6 +96,7 @@ export interface FileRoutesByFullPath {
   '/definicoes': typeof DefinicoesRoute
   '/dialogos': typeof DialogosRoute
   '/jogos': typeof JogosRoute
+  '/missao': typeof MissaoRoute
   '/revisao': typeof RevisaoRoute
   '/dialogo/$id': typeof DialogoIdRoute
   '/exame/$level': typeof ExameLevelRoute
@@ -104,6 +111,7 @@ export interface FileRoutesByTo {
   '/definicoes': typeof DefinicoesRoute
   '/dialogos': typeof DialogosRoute
   '/jogos': typeof JogosRoute
+  '/missao': typeof MissaoRoute
   '/revisao': typeof RevisaoRoute
   '/dialogo/$id': typeof DialogoIdRoute
   '/exame/$level': typeof ExameLevelRoute
@@ -119,6 +127,7 @@ export interface FileRoutesById {
   '/definicoes': typeof DefinicoesRoute
   '/dialogos': typeof DialogosRoute
   '/jogos': typeof JogosRoute
+  '/missao': typeof MissaoRoute
   '/revisao': typeof RevisaoRoute
   '/dialogo/$id': typeof DialogoIdRoute
   '/exame/$level': typeof ExameLevelRoute
@@ -135,6 +144,7 @@ export interface FileRouteTypes {
     | '/definicoes'
     | '/dialogos'
     | '/jogos'
+    | '/missao'
     | '/revisao'
     | '/dialogo/$id'
     | '/exame/$level'
@@ -149,6 +159,7 @@ export interface FileRouteTypes {
     | '/definicoes'
     | '/dialogos'
     | '/jogos'
+    | '/missao'
     | '/revisao'
     | '/dialogo/$id'
     | '/exame/$level'
@@ -163,6 +174,7 @@ export interface FileRouteTypes {
     | '/definicoes'
     | '/dialogos'
     | '/jogos'
+    | '/missao'
     | '/revisao'
     | '/dialogo/$id'
     | '/exame/$level'
@@ -178,6 +190,7 @@ export interface RootRouteChildren {
   DefinicoesRoute: typeof DefinicoesRoute
   DialogosRoute: typeof DialogosRoute
   JogosRoute: typeof JogosRoute
+  MissaoRoute: typeof MissaoRoute
   RevisaoRoute: typeof RevisaoRoute
   DialogoIdRoute: typeof DialogoIdRoute
   ExameLevelRoute: typeof ExameLevelRoute
@@ -228,6 +241,13 @@ declare module '@tanstack/react-router' {
       path: '/jogos'
       fullPath: '/jogos'
       preLoaderRoute: typeof JogosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/missao': {
+      id: '/missao'
+      path: '/missao'
+      fullPath: '/missao'
+      preLoaderRoute: typeof MissaoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/revisao': {
@@ -282,6 +302,7 @@ const rootRouteChildren: RootRouteChildren = {
   DefinicoesRoute: DefinicoesRoute,
   DialogosRoute: DialogosRoute,
   JogosRoute: JogosRoute,
+  MissaoRoute: MissaoRoute,
   RevisaoRoute: RevisaoRoute,
   DialogoIdRoute: DialogoIdRoute,
   ExameLevelRoute: ExameLevelRoute,

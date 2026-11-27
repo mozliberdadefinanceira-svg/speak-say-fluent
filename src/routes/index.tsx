@@ -1,10 +1,11 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { formatSpoken } from "@/lib/warmth";
 import { useEffect, useState } from "react";
 import { ChevronDown, Flame, Lock, Play, RotateCcw, Trophy, Volume2, X } from "lucide-react";
 import { Shell, Dot } from "@/components/Shell";
 import { WordVisual } from "@/components/WordVisual";
 import { LEVELS, levelWords, ptOf, gradeName, topicLabel } from "@/lib/content";
-import { useProgress, levelUnlocked, topicUnlocked, levelMastery, statusOf, checkpointTopics, checkpointUnlocked, checkpointDone, type Checkpoint } from "@/lib/progress";
+import { useProgress, readProgress, spokenToday, levelUnlocked, topicUnlocked, levelMastery, statusOf, checkpointTopics, checkpointUnlocked, checkpointDone, type Checkpoint } from "@/lib/progress";
 import { ClipboardCheck } from "lucide-react";
 import { dailyPersonalItems, dismissWarmup, getPersonalItems, warmupDue } from "@/lib/personal";
 import { pronunciationGuide } from "@/lib/pronunciation";
@@ -25,7 +26,12 @@ export const Route = createFileRoute("/")({
 function Home() {
   const p = useProgress();
   const [showWarmup, setShowWarmup] = useState(false);
-  useEffect(() => { setShowWarmup(warmupDue()); }, []);
+  const nav = useNavigate();
+  useEffect(() => {
+    const q = readProgress();
+    if (!q.onboarded && q.xp === 0 && q.topicsDone.length === 0) { void nav({ to: "/missao" }); return; }
+    setShowWarmup(warmupDue());
+  }, []);
   const allTopics = LEVELS.flatMap((l) => l.topics);
   const current = allTopics.find((t) => topicUnlocked(p, t.id) && !p.topicsDone.includes(t.id));
   const nextExam = LEVELS.find((l) => levelUnlocked(p, l.n) && !p.examsPassed.includes(l.n))?.n;
@@ -45,6 +51,12 @@ function Home() {
           <span className="rounded-full bg-secondary px-3 py-1">⭐ {p.xp} XP</span>
         </div>
       </header>
+
+      <div className="mb-4 flex items-center gap-3 rounded-3xl border-2 border-accent/40 bg-accent/10 p-4">
+        <span className="text-3xl">🎙️</span>
+        <span className="flex-1"><b className="block font-display text-lg">{formatSpoken(spokenToday(p))} a falar inglês hoje</b>
+          <span className="text-sm text-muted-foreground">{spokenToday(p) > 0 ? "Que orgulho! Cada segundo em voz alta conta." : "Diz a primeira palavra do dia — estamos contigo."}</span></span>
+      </div>
 
       <section className="mb-8 rounded-3xl bg-primary p-6 text-primary-foreground shadow-[var(--shadow-pop)]">
         <p className="text-sm font-semibold opacity-80">Hoje para você</p>

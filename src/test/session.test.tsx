@@ -70,7 +70,7 @@ describe("guided spoken lesson", () => {
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
 
     expect(screen.getByText("Quase lá!")).toBeInTheDocument();
-    expect(screen.getByText("Sem pressa. Ouve outra vez e tenta de novo.")).toBeInTheDocument();
+    expect(screen.getByText(/Quase lá! Errar é treinar|Foi por pouco|Tudo bem errar/)).toBeInTheDocument();
     expect(localStorage.getItem("nanolingo:v1")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
@@ -84,7 +84,7 @@ describe("guided spoken lesson", () => {
     fireEvent.change(screen.getByLabelText("Resposta escrita"), { target: { value: "Boa noite" } });
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
     // First miss: shows what was heard, hides the answer, allows a second try.
-    expect(screen.getByText("Não foi desta vez — tenta outra vez!")).toBeInTheDocument();
+    expect(screen.getByText(/Quase lá! Errar é treinar|Foi por pouco|Tudo bem errar/)).toBeInTheDocument();
     expect(screen.queryByText("Resposta correta")).not.toBeInTheDocument();
     expect(localStorage.getItem("nanolingo:v1")).toBeNull();
 
@@ -112,7 +112,7 @@ describe("guided spoken lesson", () => {
     fireEvent.change(screen.getByLabelText("Resposta escrita"), { target: { value: "Good morning" } });
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
     expect(screen.queryByText("Você tentava dizer qual destas?")).not.toBeInTheDocument();
-    expect(screen.getByText("Não foi desta vez — tenta outra vez!")).toBeInTheDocument();
+    expect(screen.getByText(/Quase lá! Errar é treinar|Foi por pouco|Tudo bem errar/)).toBeInTheDocument();
   });
 
   it("marks a word for confirmation even when the second try is correct", () => {

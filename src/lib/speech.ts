@@ -231,16 +231,27 @@ export function listen(lang: string): { promise: Promise<string[]>; stop: () => 
 }
 
 let ctx: AudioContext | null = null;
-export function tone(ok: boolean) {
+export type Sfx = "ok" | "wrong" | "close" | "combo" | "win";
+const SFX: Record<Sfx, { f: number[]; type: OscillatorType; gap: number }> = {
+  ok: { f: [660, 990], type: "triangle", gap: 0.08 },
+  wrong: { f: [392, 330], type: "sine", gap: 0.14 },
+  close: { f: [523, 587, 523], type: "sine", gap: 0.1 },
+  combo: { f: [784, 988, 1175, 1568], type: "triangle", gap: 0.07 },
+  win: { f: [523, 659, 784, 1047, 1319], type: "triangle", gap: 0.1 },
+};
+/** Crisp synthesized game sounds (Web Audio, no files). */
+export function sfx(kind: Sfx) {
   try {
     ctx ??= new AudioContext();
-    const notes = ok ? [660, 880] : [330, 260];
-    notes.forEach((f, i) => {
-      const o = ctx!.createOscillator(); const g = ctx!.createGain();
-      o.frequency.value = f; o.type = "sine";
-      const t = ctx!.currentTime + i * 0.12;
-      g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-      o.connect(g).connect(ctx!.destination); o.start(t); o.stop(t + 0.22);
+    const c = ctx; const { f, type, gap } = SFX[kind];
+    f.forEach((freq, i) => {
+      const o = c.createOscillator(); const g = c.createGain();
+      o.frequency.value = freq; o.type = type;
+      const t = c.currentTime + i * gap;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+      o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.27);
     });
   } catch { /* ignore */ }
 }
+export const tone = (ok: boolean) => sfx(ok ? "ok" : "wrong");

@@ -3,8 +3,11 @@ import { PhoneticDiagnosis } from "@/components/PhoneticDiagnosis";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Volume2, Snail, HelpCircle, Check, X, Keyboard, ArrowRight, Star } from "lucide-react";
 import { type Word, ptOf, ptAnswers, enAnswers, helpOptions, shuffle, ALL_WORDS } from "@/lib/content";
-import { speak, listen, matchKind, recognitionSupported, speechLang, tone } from "@/lib/speech";
-import { useProgress, recordAnswer, statusOf, isFocused, toggleFocus } from "@/lib/progress";
+import { speak, listen, matchKind, recognitionSupported, speechLang, tone, sfx } from "@/lib/speech";
+import { startRecording } from "@/lib/mirror";
+import { VoiceMirror } from "@/components/VoiceMirror";
+import { almost, comboMilestone } from "@/lib/warmth";
+import { useProgress, addSpoken, recordAnswer, statusOf, isFocused, toggleFocus } from "@/lib/progress";
 import { PronunciationGuide } from "@/components/PronunciationGuide";
 import { WordVisual } from "@/components/WordVisual";
 
@@ -67,8 +70,10 @@ export function MicButton({ lang, onResult, disabled }: { lang: string; onResult
           if (on) return stopRef.current();
           window.speechSynthesis?.cancel();
           setOn(true);
-          const l = listen(lang); stopRef.current = l.stop;
-          const r = await l.promise; setOn(false); onResult(r);
+          const l = listen(lang); const rec = startRecording(); stopRef.current = l.stop;
+          const r = await l.promise; setOn(false);
+          void rec.stop().then((sec) => { if (r.length) addSpoken(sec); });
+          onResult(r);
         }}
         className={`grid h-24 w-24 place-items-center rounded-full text-primary-foreground shadow-[var(--shadow-pop)] transition active:scale-95 disabled:opacity-40 ${on ? "animate-pulse bg-accent" : "bg-primary"}`}
         aria-label="Falar"
@@ -107,6 +112,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
   const [left, setLeft] = useState(timer ?? 0);
   const [miss, setMiss] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ options: string[]; heard: string } | null>(null);
+  const [combo, setCombo] = useState(0);
   const redThisSession = useRef(new Set<string>());
   const struggled = useRef(new Set<string>());
   const s = queue[i];
@@ -132,7 +138,9 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
     if (!s) return;
     const helped = !!help;
     const teaching = s.type === "sayEn" || s.type === "sayPt";
-    tone(ok);
+    const nextCombo = ok ? combo + 1 : 0;
+    setCombo(nextCombo);
+    if (ok && comboMilestone(nextCombo)) sfx("combo"); else tone(ok);
     if (!ok) struggled.current.add(s.word.id);
     // Teaching mistakes are practice, not failures: stay put without adding a red mark.
     if (ok || !teaching) recordAnswer(s.word.id, ok, helped || teaching);
@@ -163,7 +171,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
   function attempt(ok: boolean, heard?: string) {
     setConfirm(null);
     if (ok || isTeaching || miss !== null) return answer(ok, heard);
-    tone(false);
+    sfx("close"); setCombo(0);
     struggled.current.add(s!.word.id);
     setMiss(heard ?? "");
     // Supportive mode: replay slowly and open the support options for the second try.
@@ -215,6 +223,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
           className={`grid h-8 w-8 place-items-center rounded-full transition ${isFocused(p, s.word.id) ? "bg-accent/20 text-accent" : "text-muted-foreground/60 hover:text-muted-foreground"}`}>
           <Star className="h-4 w-4" fill={isFocused(p, s.word.id) ? "currentColor" : "none"} />
         </button>
+        {combo >= 3 && <span key={combo} aria-label={`Combo ${combo}`} className="animate-bounce rounded-full bg-accent px-2.5 py-1 font-display text-sm font-extrabold text-accent-foreground shadow-[var(--shadow-pop)]">🔥 {combo}x</span>}
         {timer ? <span className={`w-10 text-right font-display text-lg font-bold ${left <= 3 ? "text-destructive" : ""}`}>{left}s</span> : null}
       </div>
 
@@ -310,8 +319,8 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
                 {fb.ok ? <Check className="h-6 w-6" /> : <X className="h-6 w-6" />}
               </span>
               <div className="text-left">
-                <p className="font-display text-2xl font-bold">{fb.ok ? "Muito bem!" : isTeaching ? "Quase lá!" : "Erraste a 2ª tentativa"}</p>
-                 <p className="text-sm text-muted-foreground">{fb.ok ? "Resposta confirmada" : (s.type === "sayEn" || s.type === "sayPt") ? "Sem pressa. Ouve outra vez e tenta de novo." : "Vamos repetir já já."}</p>
+                <p className="font-display text-2xl font-bold">{fb.ok ? "Muito bem!" : isTeaching ? "Quase lá!" : "Agora já sabes! 💜"}</p>
+                 <p className="text-sm text-muted-foreground">{fb.ok ? "Resposta confirmada" : (s.type === "sayEn" || s.type === "sayPt") ? almost(i) : "Errar faz parte. Esta volta já já para treinares."}</p>
               </div>
             </div>
             {fb.heard && (
@@ -320,6 +329,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
                 <p className="mt-0.5 font-display text-xl font-bold">“{fb.heard}”</p>
               </div>
             )}
+            {fb.heard && !wantsPt && <VoiceMirror text={s.word.en} />}
             {!fb.ok && fb.heard && <PhoneticDiagnosis target={target} heard={fb.heard} english={!wantsPt} />}
             {!fb.ok && <WhyBox en={s.word.en} heard={wantsPt ? undefined : fb.heard} />}
             {!fb.ok && (isTeaching ? <p className="mt-3 text-left text-sm">Resposta: <b>{target}</b></p> : (
@@ -336,7 +346,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
           <>
             {miss !== null && (
               <div className="w-full rounded-3xl border-2 border-accent/30 bg-accent/15 p-4 text-left">
-                <p className="font-display text-xl font-bold">Não foi desta vez — tenta outra vez!</p>
+                <p className="font-display text-xl font-bold">{almost(i)}</p>
                 {miss && <p className="mt-1 text-sm">Você disse: <b>“{miss}”</b></p>}
                 {miss && <PhoneticDiagnosis target={target} heard={miss} english={!wantsPt} showTarget={false} />}
                 {supportive ? (

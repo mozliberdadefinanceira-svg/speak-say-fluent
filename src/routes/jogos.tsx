@@ -4,7 +4,8 @@ import { Volume2 } from "lucide-react";
 import { Shell } from "@/components/Shell";
 import { MicButton } from "@/components/Session";
 import { ALL_WORDS, builderSentences, levelWords, helpOptions, ptOf, ptAnswers, shuffle } from "@/lib/content";
-import { isMatch, speak, speechLang, tone } from "@/lib/speech";
+import { isMatch, speak, speechLang, tone, sfx } from "@/lib/speech";
+import { cheer, comboMilestone } from "@/lib/warmth";
 import { recordAnswer, useProgress, update } from "@/lib/progress";
 import { FEVER_CARD_SECONDS, FEVER_ROUND_SECONDS, REVENGE_POINTS, feverCardSeconds, feverMultiplier, feverPoints, isFever } from "@/lib/fever";
 import { MATCH_PAIRS, MATCH_ROUND_SECONDS, matchPoints } from "@/lib/match";
@@ -24,18 +25,23 @@ export const Route = createFileRoute("/jogos")({
 });
 
 function Games() {
-  const [g, setG] = useState<null | "qc" | "sb" | "fr" | "mm">(null);
+  const [g, setG] = useState<null | "qc" | "sb" | "fr" | "mm" | "clock" | "sounds">(null);
   return (
     <Shell>
       <h1 className="mb-6 font-display text-3xl font-bold">Minijogos</h1>
       {!g && (
         <div className="space-y-3">
+          <p className="text-sm font-bold uppercase tracking-wider text-muted-foreground">😎 Modo casual · 60 segundos</p>
+          <Card onClick={() => setG("clock")} emoji="⏰" title="Desafio do Relógio" text="Vês em português, tocas no inglês. Quantas fazes em 60s?" />
+          <Card onClick={() => setG("sounds")} emoji="👂" title="Reconhecimento de Sons" text="Só ouves o som — descobre qual palavra foi dita!" />
+          <p className="pt-2 text-sm font-bold uppercase tracking-wider text-muted-foreground">🔥 Desafios</p>
           <Card onClick={() => setG("fr")} emoji="🔥" title="Fever Rush" text="45 segundos, combos e multiplicadores até 5x!" />
           <Card onClick={() => setG("mm")} emoji="🧠" title="Match Madness" text="60 segundos a ligar pares inglês ↔ português!" />
           <Card onClick={() => setG("qc")} emoji="⚡" title="Quick Choice falado" text="Ouve em inglês e diz a opção certa." />
           <Card onClick={() => setG("sb")} emoji="🧩" title="Construtor de Frases" text="Monta a frase e diz em voz alta." />
         </div>
       )}
+      {(g === "clock" || g === "sounds") && <Casual60 key={g} mode={g} onExit={() => setG(null)} />}
       {g === "qc" && <QuickChoice onExit={() => setG(null)} />}
       {g === "fr" && <FeverRush onExit={() => setG(null)} />}
       {g === "mm" && <MatchMadness onExit={() => setG(null)} />}
@@ -371,6 +377,81 @@ function MatchMadness({ onExit }: { onExit: () => void }) {
         <div className="space-y-2">{right.map((w, k) => <button key={k} onClick={() => pickR(k)} className={`w-full ${cls(selR === k, hit?.[1] === k, miss?.[1] === k)}`}>{ptOf(w, locale)}</button>)}</div>
       </div>
       <p className="text-center text-sm text-muted-foreground">🏆 Recorde: {Math.max(matchHigh, prevHigh.current)}</p>
+    </div>
+  );
+}
+
+/** Casual 60s games: "clock" (Portuguese → tap English) and "sounds" (audio only → tap the word heard). */
+function Casual60({ mode, onExit }: { mode: "clock" | "sounds"; onExit: () => void }) {
+  const { locale, casualHigh = 0 } = useProgress();
+  const [run, setRun] = useState(0);
+  const [time, setTime] = useState(60);
+  const [deck, setDeck] = useState(() => easyFirst());
+  const [i, setI] = useState(0);
+  const [score, setScore] = useState(0);
+  const [combo, setCombo] = useState(0);
+  const [hits, setHits] = useState(0);
+  const [flash, setFlash] = useState<null | boolean>(null);
+  const prevHigh = useRef(casualHigh);
+  const over = time <= 0;
+  const w = deck[i % deck.length]!;
+  const [opts, setOpts] = useState<string[]>([]);
+  useEffect(() => {
+    // Sound mode uses look-alike distractors (same first letter or length) to train the ear.
+    const pool = ALL_WORDS.filter((x) => x.id !== w.id && x.en !== w.en);
+    const near = mode === "sounds" ? pool.filter((x) => x.en[0] === w.en[0] || Math.abs(x.en.length - w.en.length) <= 1) : pool;
+    setOpts(shuffle([w.en, ...shuffle(near.length >= 3 ? near : pool).slice(0, 3).map((x) => x.en)]));
+    if (mode === "sounds") speak(w.en);
+  }, [i, run]);
+  useEffect(() => {
+    if (over) return;
+    const t = setInterval(() => setTime((x) => x - 1), 1000);
+    return () => clearInterval(t);
+  }, [over, run]);
+  useEffect(() => {
+    if (!over) return;
+    sfx("win");
+    update((p) => ({ ...p, xp: p.xp + Math.round(score / 10), casualHigh: Math.max(p.casualHigh ?? 0, score) }));
+  }, [over]);
+  function pick(o: string) {
+    if (over) return;
+    const ok = o === w.en;
+    const next = ok ? combo + 1 : 0;
+    if (ok && comboMilestone(next)) sfx("combo"); else tone(ok);
+    setFlash(ok); setTimeout(() => setFlash(null), 200);
+    if (ok) { setScore((x) => x + feverPoints(combo)); setHits((h) => h + 1); }
+    setCombo(next);
+    recordAnswer(w.id, ok, true);
+    setI((x) => x + 1);
+  }
+  function restart() {
+    prevHigh.current = Math.max(prevHigh.current, score);
+    setDeck(easyFirst()); setI(0); setScore(0); setCombo(0); setHits(0); setTime(60); setRun((r) => r + 1);
+  }
+  if (over) {
+    const record = score > prevHigh.current;
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+        <div className="text-6xl animate-bounce">{record ? "🏆" : "🎉"}</div>
+        <h2 className="font-display text-6xl font-bold text-primary">{score}</h2>
+        <p className="font-semibold">{hits} acertos · Recorde: {Math.max(prevHigh.current, score)}</p>
+        <p className="rounded-2xl bg-secondary px-4 py-3 font-bold">{record ? "Novo recorde! Estás em chamas! 🔥" : `${cheer(score)} Faltaram ${prevHigh.current - score} pontos para o recorde.`}</p>
+        <button onClick={restart} className="w-full animate-pulse rounded-3xl bg-primary py-5 font-display text-2xl font-bold text-primary-foreground shadow-[var(--shadow-pop)]">Você está voando! Mais 60 segundos ⚡</button>
+        <button onClick={onExit} className="w-full rounded-2xl bg-muted py-3 font-bold">Voltar aos jogos</button>
+      </div>
+    );
+  }
+  return (
+    <div className={`flex flex-1 flex-col items-center gap-5 rounded-3xl border-4 p-4 ${combo >= 5 ? "border-accent shadow-[0_0_24px_var(--color-accent)]" : "border-transparent"}`}>
+      <div className="flex w-full justify-between font-bold"><span>⏱️ {time}s</span><span>{score} pts</span><span>{combo >= 3 ? `🔥 ${combo}x` : `${combo}x`}</span></div>
+      <button onClick={() => speak(w.en)} className={`w-full rounded-3xl border-2 bg-card p-8 text-center transition ${flash === false ? "animate-shake border-destructive" : flash ? "scale-105 border-success" : "border-border"}`}>
+        {mode === "clock"
+          ? <span className="block font-display text-4xl font-bold">{ptOf(w, locale)}</span>
+          : <span className="flex flex-col items-center gap-2 font-display text-2xl font-bold"><Volume2 className="h-12 w-12 text-primary" />Toca para ouvir de novo</span>}
+      </button>
+      <div className="grid w-full grid-cols-2 gap-2">
+        {opts.map((o) => <button key={o} onClick={() => pick(o)} className="rounded-2xl border-2 border-border bg-card p-4 font-bold active:scale-95">{o}</button>)}
+      </div>
     </div>
   );
 }

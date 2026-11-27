@@ -1,10 +1,13 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { CheckCircle2, RotateCcw, X } from "lucide-react";
+import { RotateCcw, X } from "lucide-react";
+import { Celebrate } from "@/components/Celebrate";
+import { sfx } from "@/lib/speech";
+import { formatSpoken } from "@/lib/warmth";
 import { Shell } from "@/components/Shell";
 import { Session, lessonSteps, type SessionResult } from "@/components/Session";
 import { LEVELS, topicLabel, type Word } from "@/lib/content";
-import { scheduleReview, update, useProgress, topicUnlocked } from "@/lib/progress";
+import { scheduleReview, spokenToday, update, useProgress, topicUnlocked } from "@/lib/progress";
 import { getPersonalItems, selectPersonalItems } from "@/lib/personal";
 import { focusWords, injectFocus } from "@/lib/focus";
 
@@ -50,14 +53,13 @@ function Lesson() {
       </div>
 
       {done ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-          {done.struggledIds.length === 0 ? <CheckCircle2 className="h-20 w-20 text-success" /> : <div className="text-7xl">💪</div>}
-          <h2 className="font-display text-3xl font-bold">{done.struggledIds.length === 0 ? "Tema concluído!" : "Tema concluído, com garra!"}</h2>
-          {done.struggledIds.length === 0 ? (
-            <p className="text-muted-foreground">Respostas seguras. O próximo tema está desbloqueado.</p>
-          ) : (
+        <Celebrate emoji={done.struggledIds.length === 0 ? "🏆" : "💪"} seed={done.correct}
+          title={done.struggledIds.length === 0 ? "Tema conquistado!" : "Tema concluído, com garra!"}
+          stats={[{ label: "acertos", value: String(done.correct) }, { label: "XP hoje", value: `+${done.correct * 10}` }, { label: "falado hoje", value: formatSpoken(spokenToday(p)) }]}>
+          <p className="text-muted-foreground">O próximo tema já está aberto para ti.</p>
+          {done.struggledIds.length > 0 && (
             <>
-              <p className="text-muted-foreground">O próximo tema já está aberto. Estas expressões ficaram guardadas para uma revisão suave:</p>
+              <p className="text-sm text-muted-foreground">Guardámos estas com carinho para uma revisão suave:</p>
               <div className="flex flex-wrap justify-center gap-2">
                 {wordsFor(done.struggledIds).map((word) => <span key={word.id} className="rounded-full bg-secondary px-3 py-1 text-sm font-bold text-secondary-foreground">{word.en}</span>)}
               </div>
@@ -66,10 +68,11 @@ function Lesson() {
               </Link>
             </>
           )}
-          <button onClick={() => nav({ to: "/" })} className="w-full max-w-sm rounded-2xl bg-primary py-4 font-bold text-primary-foreground">Continuar</button>
-        </div>
+          <button onClick={() => nav({ to: "/" })} className="w-full max-w-sm rounded-2xl bg-primary py-4 font-bold text-primary-foreground">Continuar a trilha</button>
+        </Celebrate>
       ) : (
         <Session initial={steps} onFinish={(result) => {
+          sfx("win");
           setDone(result);
           unlock();
           scheduleReview(result.struggledIds);

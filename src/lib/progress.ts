@@ -14,6 +14,9 @@ export type Progress = {
   focus?: string[];
   checkpoints?: string[];
   dialogs?: string[];
+  spoken?: { day: string; seconds: number };
+  onboarded?: boolean;
+  casualHigh?: number;
 };
 
 const KEY = "nanolingo:v1";
@@ -117,3 +120,10 @@ export const readProgress = () => read();
 /** Finishing a roleplay scenario awards its XP and records it as completed once. */
 export const finishDialog = (id: string, xp: number) =>
   update((p) => ({ ...p, xp: p.xp + xp, dialogs: toggleId((p.dialogs ?? []).filter((d) => d !== id), id) }));
+
+/** Pride indicator: seconds spoken out loud today (resets each day). */
+export const addSpokenTime = (d: { day: string; seconds: number } | undefined, sec: number, day = today()) =>
+  ({ day, seconds: (d?.day === day ? d.seconds : 0) + Math.max(0, sec) });
+export const spokenToday = (p: Progress, day = today()) => (p.spoken?.day === day ? p.spoken.seconds : 0);
+export const addSpoken = (sec: number) => update((p) => ({ ...p, spoken: addSpokenTime(p.spoken, sec) }));
+export const finishOnboarding = (xp: number) => update((p) => ({ ...p, onboarded: true, xp: p.xp + xp }));

@@ -22,3 +22,6 @@
 - [x] Modo Diálogo com 4 cenários guiados por voz, sugestões, XP e progresso.
 - [x] Diagnóstico fonético por sílaba com dicas nas lições, diálogos e revisão.
 - [x] Repetição espaçada local e explicações "Porquê?" por regras, sem IA.
+- [x] Missão inicial de vitória, espelho de voz, sons de conquista, combo de fala, tempo falado hoje, jogos casuais de 60s, tom caloroso.
+- [x] Celebração ao fim de lições/vitórias com convite "mais 60 segundos" e frases acolhedoras.
+- [x] Polimento: feedback sonoro/visual instantâneo em todos os exercícios e jogos, sensação de conquista contínua.

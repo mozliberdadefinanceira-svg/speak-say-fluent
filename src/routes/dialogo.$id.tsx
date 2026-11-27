@@ -1,12 +1,17 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Keyboard, Lightbulb, Mic, Volume2, X } from "lucide-react";
+import { Keyboard, Lightbulb, Mic, Volume2, X } from "lucide-react";
 import { PhoneticDiagnosis } from "@/components/PhoneticDiagnosis";
 import { WhyBox } from "@/components/WhyBox";
 import { Shell } from "@/components/Shell";
 import { scenarioById, judgeTurn, dialogXp, type Reply } from "@/lib/dialogs";
 import { finishDialog } from "@/lib/progress";
-import { listen, recognitionSupported, speak, tone } from "@/lib/speech";
+import { listen, recognitionSupported, speak, tone, sfx } from "@/lib/speech";
+import { startRecording } from "@/lib/mirror";
+import { VoiceMirror } from "@/components/VoiceMirror";
+import { Celebrate } from "@/components/Celebrate";
+import { addSpoken } from "@/lib/progress";
+import { almost } from "@/lib/warmth";
 import { pronunciationGuide } from "@/lib/pronunciation";
 
 export const Route = createFileRoute("/dialogo/$id")({
@@ -54,7 +59,7 @@ function Dialog() {
     setLog((l) => [...l, { who: "me", en: heard || reply.en, pt: reply.pt }]);
     const next = [...results, { helped: help }];
     setResults(next); setFb(null); setHelp(false); setText("");
-    if (i + 1 >= s.turns.length) { const gained = dialogXp(next); finishDialog(s.id, gained); setXp(gained); }
+    if (i + 1 >= s.turns.length) { const gained = dialogXp(next); finishDialog(s.id, gained); sfx("win"); setXp(gained); }
     else setTimeout(() => setI(i + 1), 500);
   }
   function check(heard: string[]) {
@@ -68,22 +73,20 @@ function Dialog() {
   }
   async function talk() {
     setListening(true);
+    const rec = startRecording();
     const heard = await listen("en-US").promise;
     setListening(false);
+    void rec.stop().then((sec) => { if (heard.length) addSpoken(sec); });
     check(heard);
   }
 
   if (xp !== null) return (
     <Shell nav={false}>
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-        <span className="text-6xl">{s.emoji}</span>
-        <CheckCircle2 className="h-16 w-16 text-success" />
-        <h2 className="font-display text-3xl font-bold">Conversa concluída!</h2>
-        <p className="text-muted-foreground">{results.filter((r) => !r.helped).length} de {results.length} falas sem ajuda</p>
-        <p className="font-display text-2xl font-bold text-primary">+{xp} XP</p>
+      <Celebrate emoji={s.emoji} title="Conversa concluída!" seed={xp}
+        stats={[{ label: "sem ajuda", value: `${results.filter((r) => !r.helped).length}/${results.length}` }, { label: "XP", value: `+${xp}` }, { label: "falas", value: String(results.length) }]}>
         <Link to="/dialogos" className="w-full max-w-sm rounded-2xl bg-primary py-4 font-bold text-primary-foreground">Outro diálogo</Link>
         <Link to="/" className="font-semibold text-muted-foreground">Voltar ao início</Link>
-      </div>
+      </Celebrate>
     </Shell>
   );
 
@@ -113,7 +116,8 @@ function Dialog() {
                 <button className="rounded-xl bg-primary px-3 py-1 font-bold text-primary-foreground" onClick={() => accept(fb.reply!, fb.reply!.en)}>Sim</button>
                 <button className="rounded-xl bg-card px-3 py-1 font-bold" onClick={() => setFb(null)}>Não, repetir</button>
               </div>
-            ) : <p>Quase! Não percebi — tenta uma das sugestões abaixo.</p>}
+            ) : <p>{almost(i)} Experimenta uma das sugestões abaixo.</p>}
+            {fb.heard && turn && <VoiceMirror text={(fb.reply ?? turn.replies[0]!).en} />}
             {fb.heard && turn && <PhoneticDiagnosis target={(fb.reply ?? turn.replies[0]!).en} heard={fb.heard} />}
             {turn && <WhyBox en={(fb.reply ?? turn.replies[0]!).en} heard={fb.heard} />}
           </div>
