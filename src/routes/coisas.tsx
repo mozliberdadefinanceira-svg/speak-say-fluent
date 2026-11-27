@@ -1,3 +1,5 @@
+import { useVoiceCapture } from "@/hooks/use-voice-capture";
+import { VoiceLive } from "@/components/VoiceLive";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Camera, Mic, Plus, Trash2, Volume2 } from "lucide-react";
@@ -6,7 +8,7 @@ import { Session, lessonSteps } from "@/components/Session";
 import { PronunciationGuide } from "@/components/PronunciationGuide";
 import { WordVisual } from "@/components/WordVisual";
 import { THINGS, ptOf } from "@/lib/content";
-import { listen, recognitionSupported, speak, speechLang } from "@/lib/speech";
+import { recognitionSupported, speak, speechLang } from "@/lib/speech";
 import { useProgress, statusOf } from "@/lib/progress";
 import { pronunciationGuide } from "@/lib/pronunciation";
 import { addPersonalItem, createPersonalItem, removePersonalItem, translateObjectName, usePersonalItems } from "@/lib/personal";
@@ -114,22 +116,18 @@ function AddObject({ locale, onClose }: { locale: "mz" | "br"; onClose: () => vo
   const [editedEnglish, setEditedEnglish] = useState(false);
   const [photo, setPhoto] = useState("");
   const [error, setError] = useState("");
-  const [listening, setListening] = useState(false);
+  const voice = useVoiceCapture();
+  const listening = voice.on;
   const [voiceSupported, setVoiceSupported] = useState(false);
-  const stopRef = useRef<() => void>(() => {});
-  useEffect(() => { setVoiceSupported(recognitionSupported()); return () => stopRef.current(); }, []);
+  useEffect(() => { setVoiceSupported(recognitionSupported()); return () => voice.stop(); }, []);
 
   const updateName = (value: string) => {
     setName(value);
     if (!editedEnglish) setEnglish(translateObjectName(value) ?? "");
   };
   const hearName = async () => {
-    if (listening) return stopRef.current();
-    setListening(true);
-    const session = listen(speechLang("pt", locale));
-    stopRef.current = session.stop;
-    const alternatives = await session.promise;
-    setListening(false);
+    if (listening) return voice.stop();
+    const alternatives = await voice.capture(speechLang("pt", locale));
     if (alternatives[0]) updateName(alternatives[0]);
   };
   const save = () => {
@@ -158,6 +156,7 @@ function AddObject({ locale, onClose }: { locale: "mz" | "br"; onClose: () => vo
           <input id="object-name" value={name} onChange={(event) => updateName(event.target.value)} placeholder="Ex.: chave" className="min-w-0 flex-1 rounded-2xl border-2 border-border bg-background px-4 py-3 outline-none focus:border-primary" />
           {voiceSupported && <button onClick={hearName} aria-label="Dizer nome do objeto" className={`grid h-12 w-12 place-items-center rounded-full text-primary-foreground ${listening ? "animate-pulse bg-accent" : "bg-primary"}`}><Mic className="h-5 w-5" /></button>}
         </div>
+        <div className="mt-2 flex justify-center"><VoiceLive on={voice.on} speaking={voice.speaking} interim={voice.interim} message={voice.message} onKeyboard={() => { voice.clear(); document.getElementById("object-name")?.focus(); }} /></div>
         <label className="mt-4 block text-sm font-bold" htmlFor="object-english">Tradução em inglês americano</label>
         <input id="object-english" value={english} onChange={(event) => { setEnglish(event.target.value); setEditedEnglish(true); }} placeholder={name && !translateObjectName(name) ? "Escreve a tradução" : "Sugestão automática"} className="mt-1 w-full rounded-2xl border-2 border-border bg-background px-4 py-3 outline-none focus:border-primary" />
         <p className="mt-1 text-xs text-muted-foreground">A sugestão funciona offline para objetos comuns e pode ser editada.</p>
