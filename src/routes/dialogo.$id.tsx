@@ -10,6 +10,7 @@ import { recognitionSupported, speak, tone, sfx } from "@/lib/speech";
 import { useVoiceCapture } from "@/hooks/use-voice-capture";
 import { VoiceLive } from "@/components/VoiceLive";
 import { VoiceMirror } from "@/components/VoiceMirror";
+import { OfflinePractice, type PracticeTarget } from "@/components/OfflinePractice";
 import { Celebrate } from "@/components/Celebrate";
 import { almost } from "@/lib/warmth";
 import { pronunciationGuide } from "@/lib/pronunciation";
@@ -81,6 +82,8 @@ function Dialog() {
     if (heard.length) check(heard);
   }
 
+  const practice: PracticeTarget | undefined = turn ? { text: turn.replies[0]!.en, lang: "en-US", onDone: (ok) => { if (ok) accept(turn.replies[0]!, turn.replies[0]!.en); } } : undefined;
+
   if (xp !== null) return (
     <Shell nav={false}>
       <Celebrate emoji={s.emoji} title="Conversa concluída!" seed={xp}
@@ -140,18 +143,20 @@ function Dialog() {
       </div>
       <div className="sticky bottom-0 bg-background pb-4 pt-2">
         <p className="mb-2 text-center text-sm font-bold text-primary">🇺🇸 Responde em inglês</p>
-        {typing || !mic ? (
+        {!typing && !mic && practice ? (
+          <OfflinePractice key={i} {...practice} />
+        ) : typing || !mic ? (
           <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) check([text]); }}>
             <input aria-label="Resposta" value={text} onChange={(e) => setText(e.target.value)} className="flex-1 rounded-2xl border border-border bg-card px-4 py-3" placeholder="Escreve em inglês…" />
             <button className="rounded-2xl bg-primary px-5 font-bold text-primary-foreground">OK</button>
           </form>
         ) : (
           <div className="flex flex-col items-center gap-2"><button onClick={talk} className={`mx-auto grid h-20 w-20 place-items-center rounded-full bg-primary text-primary-foreground ${listening ? "animate-pulse" : ""}`} aria-label="Falar"><Mic className="h-9 w-9" /></button>
-          <VoiceLive on={voice.on} speaking={voice.speaking} interim={voice.interim} message={voice.message} onKeyboard={() => { voice.clear(); setTyping(true); }} /></div>
+          <VoiceLive on={voice.on} speaking={voice.speaking} interim={voice.interim} message={voice.message} error={voice.error} practice={practice} onKeyboard={() => { voice.clear(); setTyping(true); }} /></div>
         )}
         <div className="mt-3 flex justify-center gap-4 text-sm font-semibold text-muted-foreground">
           {!help && <button onClick={() => setHelp(true)} className="flex items-center gap-1"><Lightbulb className="h-4 w-4" /> Sugestões</button>}
-          {mic && <button onClick={() => setTyping(!typing)} className="flex items-center gap-1"><Keyboard className="h-4 w-4" /> {typing ? "Usar voz" : "Teclado"}</button>}
+          {<button onClick={() => setTyping(!typing)} className="flex items-center gap-1"><Keyboard className="h-4 w-4" /> {typing ? (mic ? "Usar voz" : "Praticar voz") : "Teclado"}</button>}
         </div>
       </div>
     </Shell>

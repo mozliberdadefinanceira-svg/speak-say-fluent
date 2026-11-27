@@ -73,7 +73,7 @@ function Mission() {
               </div>
             </div>
             {heard !== null && <p role="status" className="rounded-2xl bg-accent/15 p-3 text-sm">Ouvi “{heard}”. {almost(tries)} Mais uma vez, com confiança!</p>}
-            <MicButton key={tries} lang="en-US" onResult={onResult} />
+            <MicButton key={tries} lang="en-US" onResult={onResult} practice={{ text: PHRASE, lang: "en-US", onDone: (ok) => { if (ok) onResult([PHRASE]); } }} />
           </>
         )}
       </div>

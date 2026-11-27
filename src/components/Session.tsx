@@ -7,6 +7,7 @@ import { speak, matchKind, recognitionSupported, speechLang, tone, sfx } from "@
 import { useVoiceCapture } from "@/hooks/use-voice-capture";
 import { VoiceLive } from "@/components/VoiceLive";
 import { VoiceMirror } from "@/components/VoiceMirror";
+import { OfflinePractice, type PracticeTarget } from "@/components/OfflinePractice";
 import { almost, comboMilestone } from "@/lib/warmth";
 import { useProgress, addSpoken, recordAnswer, statusOf, isFocused, toggleFocus } from "@/lib/progress";
 import { PronunciationGuide } from "@/components/PronunciationGuide";
@@ -38,20 +39,35 @@ function LanguageCue({ lang }: { lang: string }) {
   );
 }
 
-export function MicButton({ lang, onResult, disabled, answer }: { lang: string; onResult: (alts: string[]) => void; disabled?: boolean; answer?: string | undefined }) {
+/** practice: what to say, so the offline recorder can take over when recognition can't run here. */
+export function MicButton({ lang, onResult, disabled, answer, practice }: { lang: string; onResult: (alts: string[]) => void; disabled?: boolean; answer?: string | undefined; practice?: PracticeTarget | undefined }) {
   const voice = useVoiceCapture();
   const on = voice.on;
   const [typed, setTyped] = useState("");
   const [kb, setKb] = useState(false);
   const [supported, setSupported] = useState(false);
   const [ready, setReady] = useState(false);
+  const [offline, setOffline] = useState(false);
   useEffect(() => {
     setSupported(recognitionSupported());
     setKb(keyboardPreferred);
+    setOffline(navigator.onLine === false);
     setReady(true);
+    const sync = () => setOffline(navigator.onLine === false);
+    window.addEventListener("online", sync); window.addEventListener("offline", sync);
+    return () => { window.removeEventListener("online", sync); window.removeEventListener("offline", sync); };
   }, []);
   if (!ready)
     return <div className="flex flex-col items-center gap-3"><LanguageCue lang={lang} /><p className="rounded-2xl bg-muted px-5 py-3 text-sm font-semibold text-muted-foreground">A preparar o microfone…</p></div>;
+  if (practice && !kb && !disabled && (!supported || offline))
+    return (
+      <div className="flex w-full max-w-sm flex-col items-center gap-3">
+        <LanguageCue lang={lang} />
+        <p className="text-center text-sm font-semibold text-muted-foreground">{offline ? "📴 Sem internet — a prática de voz continua offline." : "Este navegador não reconhece voz — pratica com a gravação."}</p>
+        <OfflinePractice {...practice} />
+        <button onClick={() => { keyboardPreferred = true; setKb(true); }} className="flex items-center gap-1 text-xs text-muted-foreground underline"><Keyboard className="h-3 w-3" />Usar teclado</button>
+      </div>
+    );
   if (!supported || kb)
     return (
       <div className="flex w-full flex-col items-center gap-3">
@@ -79,7 +95,7 @@ export function MicButton({ lang, onResult, disabled, answer }: { lang: string; 
         <Mic className="h-11 w-11" />
       </button>
       <span className="text-sm font-semibold text-muted-foreground">{on ? "Toca outra vez quando terminares" : "Toca no microfone e fala"}</span>
-      <VoiceLive on={on} speaking={voice.speaking} interim={voice.interim} message={voice.message} answer={answer} onKeyboard={() => { keyboardPreferred = true; setKb(true); }} />
+      <VoiceLive on={on} speaking={voice.speaking} interim={voice.interim} message={voice.message} error={voice.error} answer={answer} practice={practice} onKeyboard={() => { keyboardPreferred = true; setKb(true); }} />
       <button onClick={() => { keyboardPreferred = true; setKb(true); }} className="flex items-center gap-1 text-xs text-muted-foreground underline"><Keyboard className="h-3 w-3" />Usar teclado</button>
     </div>
   );
@@ -363,6 +379,9 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
               lang={speechLang(wantsPt ? "pt" : "en", loc)}
               onResult={onHeard}
               answer={s.type === "sayEn" ? s.word.en : undefined}
+              practice={{ text: target, lang: speechLang(wantsPt ? "pt" : "en", loc), hidden: !isTeaching,
+                // Self-check after comparing with the native audio; a miss reveals the answer as usual.
+                onDone: (ok) => (ok ? answer(true) : answer(false)) }}
             />
             {allowHelp && (s.type === "listen" || s.type === "inverted") && !help && (
               <button onClick={openHelp}

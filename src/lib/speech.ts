@@ -211,8 +211,8 @@ export const recognitionSupported = () =>
 export const speechLang = (target: "en" | "pt", loc: Locale) =>
   target === "en" ? "en-US" : loc === "br" ? "pt-BR" : "pt-PT";
 
-export type ListenError = "no-speech" | "not-allowed" | "audio-capture" | "network" | "offline" | "language" | "other";
-export type ListenOpts = { onInterim?: (text: string) => void; onSpeech?: (speaking: boolean) => void; onError?: (e: ListenError) => void; silenceMs?: number; maxMs?: number };
+export type ListenError = "no-speech" | "not-allowed" | "audio-capture" | "network" | "offline" | "language" | "unsupported" | "other";
+export type ListenOpts = { onInterim?: (text: string) => void; onSpeech?: (speaking: boolean) => void; onError?: (e: ListenError) => void; silenceMs?: number; maxMs?: number; startGraceMs?: number };
 
 /** Joins each final segment's k-th alternative into whole-utterance alternatives. */
 export function combineAlternatives(segments: string[][]): string[] {
@@ -225,6 +225,22 @@ export function combineAlternatives(segments: string[][]): string[] {
 /** Phones and tablets: continuous recognition is unreliable on mobile WebKit/Chrome, so use one sentence per session there. */
 export const isMobileDevice = () => typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 
+/** Time the learner gets to start speaking before an early "no-speech" is accepted. */
+export const START_GRACE_MS = 5000;
+
+/**
+ * Second language to try when the first attempt heard nothing: Android devices often lack the
+ * en-US or pt-PT voice pack but have the generic "en" or pt-BR one. Plain silence only retries
+ * when the engine gave up suspiciously fast.
+ */
+export function fallbackLang(lang: string, err: ListenError | null, seconds: number): string | null {
+  const retry = err === "language" || err === "other" || (err === "no-speech" && seconds < 3);
+  if (!retry) return null;
+  if (lang === "pt-PT") return "pt-BR";
+  if (lang.startsWith("en-")) return "en";
+  return null;
+}
+
 const ERROR_MAP: Record<string, ListenError> = {
   "no-speech": "no-speech", "not-allowed": "not-allowed", "service-not-allowed": "not-allowed",
   "audio-capture": "audio-capture", network: "network", "language-not-supported": "language",
@@ -233,35 +249,53 @@ const ERROR_MAP: Record<string, ListenError> = {
 /**
  * Speech recognition with exclusive mic access (no parallel getUserMedia).
  * Desktop: continuous with a pause timeout. Mobile: single sentence, which those engines handle reliably.
+ * An early "no-speech" inside the start grace window silently restarts listening, so a learner who
+ * needs a second or two to begin is not cut off.
  */
 export function listen(lang: string, opts: ListenOpts = {}): { promise: Promise<string[]>; stop: () => void } {
-  const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+  const w = typeof window !== "undefined" ? (window as any) : undefined;
+  const SR = w?.SpeechRecognition || w?.webkitSpeechRecognition;
+  if (typeof SR !== "function") {
+    // In-app browsers (WhatsApp, Facebook) and Firefox have no recognition engine.
+    opts.onError?.("unsupported");
+    return { promise: Promise.resolve([]), stop: () => {} };
+  }
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     opts.onError?.("offline");
     return { promise: Promise.resolve([]), stop: () => {} };
   }
-  const rec = new SR();
+  let rec: any;
+  try { rec = new SR(); } catch {
+    opts.onError?.("unsupported");
+    return { promise: Promise.resolve([]), stop: () => {} };
+  }
   const mobile = isMobileDevice();
   rec.lang = lang;
   rec.continuous = !mobile;
   rec.interimResults = true;
   rec.maxAlternatives = 5;
-  const silenceMs = opts.silenceMs ?? 1800, maxMs = opts.maxMs ?? 15000;
+  const silenceMs = opts.silenceMs ?? 1800, maxMs = opts.maxMs ?? 15000, graceMs = opts.startGraceMs ?? START_GRACE_MS;
+  const t0 = Date.now();
   let finals: string[][] = []; let interim: string[] = [];
   let silence: ReturnType<typeof setTimeout> | undefined;
-  let stopped = false;
+  let stopped = false; let heardAny = false; let restarts = 0;
+  let lastErr: ListenError | null = null;
   const stop = () => { if (stopped) return; stopped = true; clearTimeout(silence); clearTimeout(cap); try { rec.stop(); } catch { /* already stopped */ } };
   const cap = setTimeout(stop, maxMs);
   const promise = new Promise<string[]>((resolve) => {
     let done = false;
     const finish = () => {
       if (done) return; done = true; clearTimeout(silence); clearTimeout(cap); opts.onSpeech?.(false);
-      resolve(combineAlternatives(interim.length ? [...finals, interim] : finals));
+      const out = combineAlternatives(interim.length ? [...finals, interim] : finals);
+      if (!out.length && lastErr) opts.onError?.(lastErr);
+      else if (!out.length && !stopped) opts.onError?.("no-speech");
+      resolve(out);
     };
-    rec.onspeechstart = () => opts.onSpeech?.(true);
+    rec.onspeechstart = () => { heardAny = true; opts.onSpeech?.(true); };
     rec.onsoundstart = () => opts.onSpeech?.(true);
     rec.onspeechend = () => opts.onSpeech?.(false);
     rec.onresult = (e: any) => {
+      heardAny = true; lastErr = null;
       finals = []; interim = [];
       for (let i = 0; i < e.results.length; i++) {
         const r = e.results[i]; const alts = Array.from(r as ArrayLike<{ transcript: string }>).map((x) => x.transcript.trim());
@@ -271,10 +305,26 @@ export function listen(lang: string, opts: ListenOpts = {}): { promise: Promise<
       opts.onInterim?.([...finals.map((f) => f[0] ?? ""), interim[0] ?? ""].join(" ").trim());
       if (!mobile) { clearTimeout(silence); silence = setTimeout(stop, silenceMs); }
     };
-    rec.onerror = (e: any) => { if (e?.error !== "aborted") opts.onError?.(ERROR_MAP[e?.error as string] ?? "other"); };
-    rec.onend = finish;
+    rec.onerror = (e: any) => {
+      if (e?.error === "aborted") return;
+      const mapped = ERROR_MAP[e?.error as string] ?? "other";
+      // A restart outside the tap gesture can be refused on iOS: that is still silence, not a blocked mic.
+      lastErr = mapped === "not-allowed" && restarts > 0 ? "no-speech" : mapped;
+    };
+    rec.onend = () => {
+      const early = !heardAny && !finals.length && !interim.length && Date.now() - t0 < graceMs;
+      if (!stopped && early && (lastErr === null || lastErr === "no-speech")) {
+        restarts++; lastErr = null;
+        setTimeout(() => {
+          if (stopped) return finish();
+          try { rec.start(); } catch { finish(); }
+        }, 120);
+        return;
+      }
+      finish();
+    };
   });
-  try { rec.start(); } catch { opts.onError?.("other"); stop(); }
+  try { rec.start(); } catch { lastErr = "other"; stop(); }
   return { promise, stop };
 }
 
@@ -282,9 +332,10 @@ export const LISTEN_MESSAGES: Record<ListenError, string> = {
   "no-speech": "Não ouvi nada. Toca no microfone, espera o sinal e fala logo a seguir. Se continuar, verifica a permissão do microfone no cadeado 🔒 do navegador.",
   "not-allowed": "O microfone está bloqueado. Toca no cadeado 🔒 junto ao endereço, ativa o Microfone e tenta de novo.",
   "audio-capture": "Não encontrei o microfone. Fecha outras apps que o estejam a usar (chamadas, gravador) e tenta de novo.",
-  network: "A voz precisa de internet ou dados móveis neste aparelho. Podes responder pelo teclado.",
-  offline: "Estás sem internet. O reconhecimento de voz precisa de dados móveis ou Wi-Fi — responde pelo teclado para continuar.",
-  language: "Este aparelho não reconhece este idioma por voz. Responde pelo teclado.",
+  network: "O reconhecimento de voz precisa de internet neste aparelho. Pratica com a gravação offline — não gasta megas.",
+  offline: "Estás sem internet. Ativei a prática offline: grava a tua voz, compara com a nativa e continua.",
+  language: "Este aparelho não reconhece este idioma por voz. Pratica com a gravação offline ou responde pelo teclado.",
+  unsupported: "Este navegador não tem reconhecimento de voz (comum dentro do WhatsApp ou Facebook). Abre no Chrome ou Safari — ou pratica já com a gravação offline.",
   other: "Algo correu mal com o microfone. Toca para tentar outra vez ou usa o teclado.",
 };
 
