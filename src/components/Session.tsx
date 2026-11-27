@@ -1,3 +1,4 @@
+import { PhoneticDiagnosis } from "@/components/PhoneticDiagnosis";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Volume2, Snail, HelpCircle, Check, X, Keyboard, ArrowRight, Star } from "lucide-react";
 import { type Word, ptOf, ptAnswers, enAnswers, helpOptions, shuffle, ALL_WORDS } from "@/lib/content";
@@ -315,6 +316,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
                 <p className="mt-0.5 font-display text-xl font-bold">“{fb.heard}”</p>
               </div>
             )}
+            {!fb.ok && fb.heard && <PhoneticDiagnosis target={target} heard={fb.heard} english={!wantsPt} />}
             {!fb.ok && (isTeaching ? <p className="mt-3 text-left text-sm">Resposta: <b>{target}</b></p> : (
               <div className="mt-3 rounded-2xl border-2 border-success/40 bg-success/10 px-4 py-3 text-left">
                 <p className="text-xs font-bold uppercase tracking-wider text-success">Resposta correta</p>
@@ -331,6 +333,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
               <div className="w-full rounded-3xl border-2 border-accent/30 bg-accent/15 p-4 text-left">
                 <p className="font-display text-xl font-bold">Não foi desta vez — tenta outra vez!</p>
                 {miss && <p className="mt-1 text-sm">Você disse: <b>“{miss}”</b></p>}
+                {miss && <PhoneticDiagnosis target={target} heard={miss} english={!wantsPt} showTarget={false} />}
                 {supportive ? (
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                     <span>💡 Dica: começa por <b>“{(wantsPt ? pt : s.word.en).slice(0, 2)}…”</b></span>

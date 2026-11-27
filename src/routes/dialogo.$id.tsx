@@ -1,6 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Keyboard, Lightbulb, Mic, Volume2, X } from "lucide-react";
+import { PhoneticDiagnosis } from "@/components/PhoneticDiagnosis";
 import { Shell } from "@/components/Shell";
 import { scenarioById, judgeTurn, dialogXp, type Reply } from "@/lib/dialogs";
 import { finishDialog } from "@/lib/progress";
@@ -112,6 +113,7 @@ function Dialog() {
                 <button className="rounded-xl bg-card px-3 py-1 font-bold" onClick={() => setFb(null)}>Não, repetir</button>
               </div>
             ) : <p>Quase! Não percebi — tenta uma das sugestões abaixo.</p>}
+            {fb.heard && turn && <PhoneticDiagnosis target={(fb.reply ?? turn.replies[0]!).en} heard={fb.heard} />}
           </div>
         )}
         {help && turn && (

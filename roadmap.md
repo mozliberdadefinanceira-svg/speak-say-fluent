@@ -20,3 +20,4 @@
 - [x] Validar reconhecimento no aquecimento e nas lições com voz simulada e executar todos os 67 testes.
 - [x] Tolerância fonética, jogos com curva fácil e revanche, botão Limpar erros, foto opcional, fim de lição suave.
 - [x] Modo Diálogo com 4 cenários guiados por voz, sugestões, XP e progresso.
+- [x] Diagnóstico fonético por sílaba com dicas nas lições, diálogos e revisão.
