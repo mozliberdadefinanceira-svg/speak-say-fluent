@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BookOpen, NotebookPen, Search, Volume2, Snail, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { MASCOT_ASSETS, MENTOR_GREETING, bookWords } from "@/lib/mentor";
+import { MASCOT_ASSETS, bookWords, mentorLine, mentorVoiceOn, type MentorLine } from "@/lib/mentor";
 import { ptOf } from "@/lib/content";
 import { useProgress, update } from "@/lib/progress";
 import { speak } from "@/lib/speech";
@@ -18,8 +18,14 @@ export function Mascot({ crop = "full", celebrating = false, className }: { crop
 }
 
 /** All mascot surfaces open the same local notebook without interrupting the lesson. */
-export function Mentor({ welcome = false, message, celebrating = false, crop = "avatar" }: { welcome?: boolean; message?: string; celebrating?: boolean; crop?: Crop }) {
+export function Mentor({ welcome = false, message, celebrating = false, crop = "avatar", say }: { welcome?: boolean; message?: string; celebrating?: boolean; crop?: Crop; say?: string }) {
   const p = useProgress();
+  const [seed, setSeed] = useState(0);
+  useEffect(() => { setSeed(Math.floor(Date.now() / 1000)); }, []);
+  const hello: MentorLine = mentorLine("welcome", seed);
+  const book = mentorLine("book", seed);
+  const voice = mentorVoiceOn(p);
+  useEffect(() => { if (say && voice) { const t = setTimeout(() => speak(say), 400); return () => clearTimeout(t); } }, [say, voice]);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"words" | "notes" | "rules">("words");
   const [query, setQuery] = useState("");
@@ -29,7 +35,7 @@ export function Mentor({ welcome = false, message, celebrating = false, crop = "
   const filtered = words.filter((w) => `${w.en} ${ptOf(w, p.locale)}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   const rules = [...new Set(words.flatMap((w) => explanations(w.en)))];
 
-  return <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (value) { setNote(p.mentorNote ?? ""); setSaved(false); } }}>
+  return <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (value) { setNote(p.mentorNote ?? ""); setSaved(false); if (voice) speak(book.en); } }}>
     <div className={cn("flex items-center", welcome ? "mb-6 gap-3 py-2" : "gap-2 py-1")}>
       <DialogTrigger asChild>
         <Button variant="ghost" title="Abrir o livro B2" aria-label="Abrir o livro B2 do NanoLingo"
@@ -40,10 +46,10 @@ export function Mentor({ welcome = false, message, celebrating = false, crop = "
       <div className="min-w-0 flex-1">
         {welcome ? <>
           <div className="mentor-bubble border border-primary/20 bg-secondary px-4 py-3">
-            <p className="font-display text-xl font-bold">Olá! Vamos aprender juntos?</p>
+            <p className="font-display text-xl font-bold">{hello.pt}</p>
             <p className="mt-1 text-sm text-muted-foreground">A tua voz tem lugar aqui. Um passo de cada vez!</p>
-            <Button variant="ghost" size="sm" onClick={() => speak(MENTOR_GREETING)} aria-label="Ouvir boas-vindas em inglês" className="mt-2 px-0 text-primary">
-              <Volume2 /> Hi! You've got this!
+            <Button variant="ghost" size="sm" onClick={() => speak(hello.en)} aria-label="Ouvir boas-vindas em inglês" className="mt-2 px-0 text-primary">
+              <Volume2 /> {hello.en}
             </Button>
           </div>
           <DialogTrigger asChild><Button variant="link" size="sm" className="mt-1 px-0"><BookOpen /> Meu livro B2</Button></DialogTrigger>
@@ -56,7 +62,7 @@ export function Mentor({ welcome = false, message, celebrating = false, crop = "
     <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg p-5 sm:max-w-lg">
       <div className="flex items-center gap-3 pr-6">
         <Mascot crop="avatar" className="w-16 shrink-0" />
-        <div><DialogTitle className="font-display text-2xl">Meu livro B2</DialogTitle><DialogDescription>As tuas palavras, descobertas e anotações.</DialogDescription></div>
+        <div><DialogTitle className="font-display text-2xl">Meu livro B2</DialogTitle><DialogDescription>{book.pt}</DialogDescription></div>
       </div>
       <div role="tablist" aria-label="Secções do livro" className="grid grid-cols-3 gap-1 border-b border-border pb-2">
         {([['words', 'Palavras'], ['notes', 'Notas'], ['rules', 'Regras']] as const).map(([id, label]) =>

@@ -20,3 +20,10 @@ describe("mentor notebook", () => {
     expect((await import("@/lib/progress")).readProgress().mentorNote).toBe("My name is Ana — apresentar-me");
   });
 });
+describe("mentor voice", () => {
+  it("is on by default and silenced when the learner turns it off", async () => {
+    const { mentorVoiceOn } = await import("@/lib/mentor");
+    expect(mentorVoiceOn(DEFAULT)).toBe(true);
+    expect(mentorVoiceOn({ ...DEFAULT, mentorVoice: false })).toBe(false);
+  });
+});

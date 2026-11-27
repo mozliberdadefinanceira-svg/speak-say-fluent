@@ -29,6 +29,13 @@ function Settings() {
           </button>
         ))}
       </div>
+      <h2 className="mb-2 mt-8 font-bold">Voz do NanoLingo</h2>
+      <button role="switch" aria-checked={p.mentorVoice !== false} onClick={() => update((q) => ({ ...q, mentorVoice: q.mentorVoice === false }))}
+        className={`flex w-full items-center justify-between rounded-2xl border-2 p-4 font-semibold ${p.mentorVoice !== false ? "border-primary bg-primary/10" : "border-border bg-card"}`}>
+        <span>{p.mentorVoice !== false ? "🔊 O NanoLingo fala comigo" : "🔇 NanoLingo silenciado"}</span>
+        <span className="text-sm text-muted-foreground">{p.mentorVoice !== false ? "Ativada" : "Silenciada"}</span>
+      </button>
+      <p className="mt-1 text-xs text-muted-foreground">Só afeta as falas do mascote; os áudios das lições continuam.</p>
       <div className="mt-8 rounded-2xl bg-secondary p-4">
         <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Inglês da trilha</p>
         <p className="mt-1 font-bold">🇺🇸 Inglês americano</p>

@@ -5,12 +5,13 @@ import { ChevronDown, Flame, Lock, Play, RotateCcw, Trophy, Volume2, X } from "l
 import { Shell, Dot } from "@/components/Shell";
 import { WordVisual } from "@/components/WordVisual";
 import { LEVELS, levelWords, ptOf, gradeName, topicLabel } from "@/lib/content";
-import { useProgress, readProgress, spokenToday, levelUnlocked, topicUnlocked, levelMastery, statusOf, checkpointTopics, checkpointUnlocked, checkpointDone, type Checkpoint } from "@/lib/progress";
+import { useProgress, update, readProgress, spokenToday, levelUnlocked, topicUnlocked, levelMastery, statusOf, checkpointTopics, checkpointUnlocked, checkpointDone, type Checkpoint } from "@/lib/progress";
 import { ClipboardCheck } from "lucide-react";
 import { dailyPersonalItems, dismissWarmup, getPersonalItems, warmupDue } from "@/lib/personal";
 import { pronunciationGuide } from "@/lib/pronunciation";
 import { speak } from "@/lib/speech";
 import { Mentor } from "@/components/Mentor";
+import { mentorLine } from "@/lib/mentor";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -53,7 +54,11 @@ function Home() {
         </div>
       </header>
 
-      <Mentor welcome />
+      {p.streakDays >= 2 && p.streakCelebrated !== p.streakDays ? (() => { const line = mentorLine("streak", p.streakDays); return (
+        <div role="status" className="mb-4 rounded-3xl border-2 border-accent bg-accent/15 p-4 text-center">
+          <Mentor crop="half" celebrating message={`🔥 ${p.streakDays} ${line.pt}`} say={line.en} />
+          <button onClick={() => update((q) => ({ ...q, streakCelebrated: q.streakDays }))} className="mt-2 w-full rounded-2xl bg-primary py-3 font-bold text-primary-foreground">Obrigado, NanoLingo!</button>
+        </div>); })() : <Mentor welcome />}
 
       <div className="mb-4 flex items-center gap-3 rounded-3xl border-2 border-accent/40 bg-accent/10 p-4">
         <span className="text-3xl">🎙️</span>
