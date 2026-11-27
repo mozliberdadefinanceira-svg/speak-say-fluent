@@ -60,6 +60,7 @@ function Exam() {
           ) : (
             <>
               <p className="flex items-center justify-center gap-1"><Timer className="h-4 w-4" />12 segundos por pergunta, sem ajuda. Precisas de {PASS_RATE * 100}%.</p>
+              <Link to="/resumo/$level" params={{ level: String(n) }} className="text-sm font-semibold text-primary">📖 Rever o resumo antes</Link>
               <Btn onClick={startExam}>Começar exame</Btn>
             </>
           )}

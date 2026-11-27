@@ -100,7 +100,8 @@ function Home() {
               <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
             </summary>
             <div className="border-t border-border px-3 pb-3 pt-3">
-              <p className="mb-4 px-1 text-sm text-muted-foreground">{l.goal}</p>
+              <p className="mb-3 px-1 text-sm text-muted-foreground">{l.goal}</p>
+              <Link to="/resumo/$level" params={{ level: String(l.n) }} className="mb-4 ml-1 inline-flex items-center gap-2 rounded-full bg-secondary px-3 py-1.5 text-sm font-bold text-secondary-foreground">📖 Resumo da {gradeName(l.n, p.locale)}</Link>
               {!open && <p className="mb-3 rounded-2xl bg-muted px-3 py-2 text-xs font-semibold text-muted-foreground">Passa no exame da {gradeName(l.n - 1, p.locale)} para praticar estes temas.</p>}
               <div className="space-y-2">
                 {l.topics.map((t) => {

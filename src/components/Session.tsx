@@ -90,8 +90,8 @@ function AudioBtns({ text }: { text: string }) {
 
 export type SessionResult = { wrongIds: string[]; struggledIds: string[]; correct: number; total: number };
 
-export function Session({ initial, allowHelp = true, requeue = true, timer, onFinish }: {
-  initial: Step[]; allowHelp?: boolean; requeue?: boolean; timer?: number; onFinish: (r: SessionResult) => void;
+export function Session({ initial, allowHelp = true, requeue = true, timer, supportive = false, onFinish }: {
+  initial: Step[]; allowHelp?: boolean; supportive?: boolean; requeue?: boolean; timer?: number; onFinish: (r: SessionResult) => void;
 }) {
   const p = useProgress();
   const loc = p.locale;
@@ -164,6 +164,13 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
     tone(false);
     struggled.current.add(s!.word.id);
     setMiss(heard ?? "");
+    // Supportive mode: replay slowly and open the support options for the second try.
+    if (supportive) { setTimeout(() => speak(s!.word.en, { slow: true }), 300); if (allowHelp) openHelp(); }
+  }
+
+  function openHelp() {
+    struggled.current.add(s!.word.id);
+    setHelp(wantsPt ? helpOptions(s!.word, loc) : shuffle([s!.word.en, ...shuffle(ALL_WORDS.filter((w) => w.id !== s!.word.id)).slice(0, 3).map((w) => w.en)]));
   }
 
   function onHeard(alts: string[]) {
@@ -324,7 +331,12 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
               <div className="w-full rounded-3xl border-2 border-accent/30 bg-accent/15 p-4 text-left">
                 <p className="font-display text-xl font-bold">Não foi desta vez — tenta outra vez!</p>
                 {miss && <p className="mt-1 text-sm">Você disse: <b>“{miss}”</b></p>}
-                <p className="mt-1 text-xs text-muted-foreground">Última tentativa: usa a tua memória.</p>
+                {supportive ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                    <span>💡 Dica: começa por <b>“{(wantsPt ? pt : s.word.en).slice(0, 2)}…”</b></span>
+                    <button onClick={() => speak(s.word.en, { slow: true })} className="flex items-center gap-1 rounded-full bg-card px-3 py-1 font-semibold"><Snail className="h-4 w-4" />Ouvir devagar</button>
+                  </div>
+                ) : <p className="mt-1 text-xs text-muted-foreground">Última tentativa: usa a tua memória.</p>}
               </div>
             )}
             <MicButton
@@ -334,7 +346,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
               onResult={onHeard}
             />
             {allowHelp && (s.type === "listen" || s.type === "inverted") && !help && (
-              <button onClick={() => { struggled.current.add(s.word.id); setHelp(wantsPt ? helpOptions(s.word, loc) : shuffle([s.word.en, ...shuffle(ALL_WORDS.filter((w) => w.id !== s.word.id)).slice(0, 3).map((w) => w.en)])); }}
+              <button onClick={openHelp}
                 className="flex items-center gap-1 text-sm font-semibold text-muted-foreground"><HelpCircle className="h-4 w-4" />Ajuda</button>
             )}
           </>

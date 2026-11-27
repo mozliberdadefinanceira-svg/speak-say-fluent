@@ -17,6 +17,7 @@ import { Route as JogosRouteImport } from './routes/jogos'
 import { Route as RevisaoRouteImport } from './routes/revisao'
 import { Route as ExameLevelRouteImport } from './routes/exame.$level'
 import { Route as LicaoIdRouteImport } from './routes/licao.$id'
+import { Route as ResumoLevelRouteImport } from './routes/resumo.$level'
 import { Route as AvaliacaoLevelPartRouteImport } from './routes/avaliacao.$level.$part'
 
 const IndexRoute = IndexRouteImport.update({
@@ -59,6 +60,11 @@ const LicaoIdRoute = LicaoIdRouteImport.update({
   path: '/licao/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ResumoLevelRoute = ResumoLevelRouteImport.update({
+  id: '/resumo/$level',
+  path: '/resumo/$level',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AvaliacaoLevelPartRoute = AvaliacaoLevelPartRouteImport.update({
   id: '/avaliacao/$level/$part',
   path: '/avaliacao/$level/$part',
@@ -74,6 +80,7 @@ export interface FileRoutesByFullPath {
   '/revisao': typeof RevisaoRoute
   '/exame/$level': typeof ExameLevelRoute
   '/licao/$id': typeof LicaoIdRoute
+  '/resumo/$level': typeof ResumoLevelRoute
   '/avaliacao/$level/$part': typeof AvaliacaoLevelPartRoute
 }
 export interface FileRoutesByTo {
@@ -85,6 +92,7 @@ export interface FileRoutesByTo {
   '/revisao': typeof RevisaoRoute
   '/exame/$level': typeof ExameLevelRoute
   '/licao/$id': typeof LicaoIdRoute
+  '/resumo/$level': typeof ResumoLevelRoute
   '/avaliacao/$level/$part': typeof AvaliacaoLevelPartRoute
 }
 export interface FileRoutesById {
@@ -97,6 +105,7 @@ export interface FileRoutesById {
   '/revisao': typeof RevisaoRoute
   '/exame/$level': typeof ExameLevelRoute
   '/licao/$id': typeof LicaoIdRoute
+  '/resumo/$level': typeof ResumoLevelRoute
   '/avaliacao/$level/$part': typeof AvaliacaoLevelPartRoute
 }
 export interface FileRouteTypes {
@@ -110,6 +119,7 @@ export interface FileRouteTypes {
     | '/revisao'
     | '/exame/$level'
     | '/licao/$id'
+    | '/resumo/$level'
     | '/avaliacao/$level/$part'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -121,6 +131,7 @@ export interface FileRouteTypes {
     | '/revisao'
     | '/exame/$level'
     | '/licao/$id'
+    | '/resumo/$level'
     | '/avaliacao/$level/$part'
   id:
     | '__root__'
@@ -132,6 +143,7 @@ export interface FileRouteTypes {
     | '/revisao'
     | '/exame/$level'
     | '/licao/$id'
+    | '/resumo/$level'
     | '/avaliacao/$level/$part'
   fileRoutesById: FileRoutesById
 }
@@ -144,6 +156,7 @@ export interface RootRouteChildren {
   RevisaoRoute: typeof RevisaoRoute
   ExameLevelRoute: typeof ExameLevelRoute
   LicaoIdRoute: typeof LicaoIdRoute
+  ResumoLevelRoute: typeof ResumoLevelRoute
   AvaliacaoLevelPartRoute: typeof AvaliacaoLevelPartRoute
 }
 
@@ -205,6 +218,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LicaoIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/resumo/$level': {
+      id: '/resumo/$level'
+      path: '/resumo/$level'
+      fullPath: '/resumo/$level'
+      preLoaderRoute: typeof ResumoLevelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/avaliacao/$level/$part': {
       id: '/avaliacao/$level/$part'
       path: '/avaliacao/$level/$part'
@@ -224,6 +244,7 @@ const rootRouteChildren: RootRouteChildren = {
   RevisaoRoute: RevisaoRoute,
   ExameLevelRoute: ExameLevelRoute,
   LicaoIdRoute: LicaoIdRoute,
+  ResumoLevelRoute: ResumoLevelRoute,
   AvaliacaoLevelPartRoute: AvaliacaoLevelPartRoute,
 }
 export const routeTree = rootRouteImport
