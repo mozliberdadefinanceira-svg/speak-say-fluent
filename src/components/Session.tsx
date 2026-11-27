@@ -3,8 +3,9 @@ import { PhoneticDiagnosis } from "@/components/PhoneticDiagnosis";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Volume2, Snail, HelpCircle, Check, X, Keyboard, ArrowRight, Star } from "lucide-react";
 import { type Word, ptOf, ptAnswers, enAnswers, helpOptions, shuffle, ALL_WORDS } from "@/lib/content";
-import { speak, listen, matchKind, recognitionSupported, speechLang, tone, sfx } from "@/lib/speech";
-import { startRecording } from "@/lib/mirror";
+import { speak, matchKind, recognitionSupported, speechLang, tone, sfx } from "@/lib/speech";
+import { useVoiceCapture } from "@/hooks/use-voice-capture";
+import { VoiceLive } from "@/components/VoiceLive";
 import { VoiceMirror } from "@/components/VoiceMirror";
 import { almost, comboMilestone } from "@/lib/warmth";
 import { useProgress, addSpoken, recordAnswer, statusOf, isFocused, toggleFocus } from "@/lib/progress";
@@ -38,12 +39,12 @@ function LanguageCue({ lang }: { lang: string }) {
 }
 
 export function MicButton({ lang, onResult, disabled }: { lang: string; onResult: (alts: string[]) => void; disabled?: boolean }) {
-  const [on, setOn] = useState(false);
+  const voice = useVoiceCapture();
+  const on = voice.on;
   const [typed, setTyped] = useState("");
   const [kb, setKb] = useState(false);
   const [supported, setSupported] = useState(false);
   const [ready, setReady] = useState(false);
-  const stopRef = useRef<() => void>(() => {});
   useEffect(() => {
     setSupported(recognitionSupported());
     setKb(keyboardPreferred);
@@ -68,20 +69,17 @@ export function MicButton({ lang, onResult, disabled }: { lang: string; onResult
       <button
         disabled={disabled}
         onClick={async () => {
-          if (on) return stopRef.current();
-          window.speechSynthesis?.cancel();
-          setOn(true);
-          const l = listen(lang); const rec = startRecording(); stopRef.current = l.stop;
-          const r = await l.promise; setOn(false);
-          void rec.stop().then((sec) => { if (r.length) addSpoken(sec); });
-          onResult(r);
+          if (on) return voice.stop();
+          const r = await voice.capture(lang);
+          if (r.length) onResult(r);
         }}
         className={`grid h-24 w-24 place-items-center rounded-full text-primary-foreground shadow-[var(--shadow-pop)] transition active:scale-95 disabled:opacity-40 ${on ? "animate-pulse bg-accent" : "bg-primary"}`}
         aria-label="Falar"
       >
         <Mic className="h-11 w-11" />
       </button>
-      <span className="text-sm font-semibold text-muted-foreground">{on ? "A ouvir… fala agora" : "Toca no microfone e fala"}</span>
+      <span className="text-sm font-semibold text-muted-foreground">{on ? "Toca outra vez quando terminares" : "Toca no microfone e fala"}</span>
+      <VoiceLive on={on} level={voice.level} interim={voice.interim} message={voice.message} />
       <button onClick={() => { keyboardPreferred = true; setKb(true); }} className="flex items-center gap-1 text-xs text-muted-foreground underline"><Keyboard className="h-3 w-3" />Usar teclado</button>
     </div>
   );

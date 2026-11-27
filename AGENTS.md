@@ -35,3 +35,4 @@ use the editor.
 - Spaced repetition lives in `applyAnswer` (Leitner boxes `SR_INTERVALS`, `due` date) and `reviewIds` (red first, then due); grammar "why" notes are local regex rules in `src/lib/explain.ts` — no external AI, so the app stays offline.
 - Voice mirror recordings stay in memory as object URLs (src/lib/mirror.ts), never stored or uploaded; win screens use the shared Celebrate component.
 - Use the shared Mentor component for mascot interactions and its local progress notebook; cache its CDN asset pointers with the offline worker so every surface uses the same art and saved notes.
+- Mic capture goes through `useVoiceCapture`: recognition is continuous with a pause timeout and opens the voice mirror only after `onaudiostart`, so the mirror never steals the mic; silence shows a friendly message instead of counting as a wrong answer.

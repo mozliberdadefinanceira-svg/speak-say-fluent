@@ -211,24 +211,65 @@ export const recognitionSupported = () =>
 export const speechLang = (target: "en" | "pt", loc: Locale) =>
   target === "en" ? "en-US" : loc === "br" ? "pt-BR" : "pt-PT";
 
-export function listen(lang: string): { promise: Promise<string[]>; stop: () => void } {
+export type ListenError = "no-speech" | "not-allowed" | "audio-capture" | "network" | "other";
+export type ListenOpts = { onInterim?: (text: string) => void; onAudioStart?: () => void; onError?: (e: ListenError) => void; silenceMs?: number; maxMs?: number };
+
+/** Joins each final segment's k-th alternative into whole-utterance alternatives. */
+export function combineAlternatives(segments: string[][]): string[] {
+  const max = Math.max(0, ...segments.map((s) => s.length));
+  const out: string[] = [];
+  for (let k = 0; k < max; k++) out.push(segments.map((s) => s[k] ?? s[0] ?? "").join(" ").replace(/\s+/g, " ").trim());
+  return [...new Set(out.filter(Boolean))];
+}
+
+/** Continuous listening that waits for a pause (silenceMs) after the learner speaks, instead of cutting mid-sentence. */
+export function listen(lang: string, opts: ListenOpts = {}): { promise: Promise<string[]>; stop: () => void } {
   const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
   const rec = new SR();
   rec.lang = lang;
-  rec.interimResults = false;
+  rec.continuous = true;
+  rec.interimResults = true;
   rec.maxAlternatives = 5;
+  const silenceMs = opts.silenceMs ?? 1800, maxMs = opts.maxMs ?? 15000;
+  let finals: string[][] = []; let interim: string[] = [];
+  let silence: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  const stop = () => { if (stopped) return; stopped = true; clearTimeout(silence); clearTimeout(cap); try { rec.stop(); } catch { /* already stopped */ } };
+  const cap = setTimeout(stop, maxMs);
   const promise = new Promise<string[]>((resolve) => {
     let done = false;
-    rec.onresult = (e: any) => {
-      done = true;
-      resolve(Array.from(e.results[0] as ArrayLike<{ transcript: string }>).map((r) => r.transcript));
+    const finish = () => {
+      if (done) return; done = true; clearTimeout(silence); clearTimeout(cap);
+      const segs = interim.length ? [...finals, interim] : finals;
+      resolve(combineAlternatives(segs));
     };
-    rec.onerror = () => { if (!done) { done = true; resolve([]); } };
-    rec.onend = () => { if (!done) { done = true; resolve([]); } };
+    rec.onaudiostart = () => opts.onAudioStart?.();
+    rec.onresult = (e: any) => {
+      finals = []; interim = [];
+      for (let i = 0; i < e.results.length; i++) {
+        const r = e.results[i]; const alts = Array.from(r as ArrayLike<{ transcript: string }>).map((x) => x.transcript.trim());
+        if (r.isFinal) finals.push(alts); else interim = alts;
+      }
+      opts.onInterim?.([...finals.map((f) => f[0] ?? ""), interim[0] ?? ""].join(" ").trim());
+      clearTimeout(silence); silence = setTimeout(stop, silenceMs);
+    };
+    rec.onerror = (e: any) => {
+      const map: Record<string, ListenError> = { "no-speech": "no-speech", "not-allowed": "not-allowed", "service-not-allowed": "not-allowed", "audio-capture": "audio-capture", network: "network" };
+      if (e?.error !== "aborted") opts.onError?.(map[e?.error as string] ?? "other");
+    };
+    rec.onend = finish;
   });
-  rec.start();
-  return { promise, stop: () => rec.stop() };
+  try { rec.start(); } catch { opts.onError?.("other"); stop(); }
+  return { promise, stop };
 }
+
+export const LISTEN_MESSAGES: Record<ListenError, string> = {
+  "no-speech": "Não ouvi nada. Aproxima o telemóvel da boca e fala um pouco mais alto.",
+  "not-allowed": "O microfone está bloqueado. Permite o acesso ao microfone no navegador e tenta de novo.",
+  "audio-capture": "Não encontrei o microfone. Verifica se outra app o está a usar e tenta de novo.",
+  network: "O reconhecimento de voz precisa de internet neste aparelho. Podes usar o teclado.",
+  other: "Algo correu mal com o microfone. Toca para tentar outra vez.",
+};
 
 let ctx: AudioContext | null = null;
 export type Sfx = "ok" | "wrong" | "close" | "combo" | "win";

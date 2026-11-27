@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isMatch, matchKind, normalize, phoneticKey } from "@/lib/speech";
+import { combineAlternatives, isMatch, matchKind, normalize, phoneticKey } from "@/lib/speech";
 
 describe("short spoken answers", () => {
   it.each([
@@ -60,4 +60,12 @@ describe("cedilla", () => {
   it("still rejects unrelated words", () => {
     expect(matchKind(["cabeça"], ["coração"])).not.toBe("exact");
   });
+});
+
+describe("continuous listening alternatives", () => {
+  it("joins pauses into one sentence instead of cutting at the first pause", () => {
+    expect(combineAlternatives([["good morning", "good mourning"], ["my name is Ana"]])[0]).toBe("good morning my name is Ana");
+    expect(combineAlternatives([["good morning", "good mourning"], ["my name is Ana"]])).toContain("good mourning my name is Ana");
+  });
+  it("returns nothing when nothing was heard", () => { expect(combineAlternatives([])).toEqual([]); });
 });

@@ -6,11 +6,11 @@ import { WhyBox } from "@/components/WhyBox";
 import { Shell } from "@/components/Shell";
 import { scenarioById, judgeTurn, dialogXp, type Reply } from "@/lib/dialogs";
 import { finishDialog } from "@/lib/progress";
-import { listen, recognitionSupported, speak, tone, sfx } from "@/lib/speech";
-import { startRecording } from "@/lib/mirror";
+import { recognitionSupported, speak, tone, sfx } from "@/lib/speech";
+import { useVoiceCapture } from "@/hooks/use-voice-capture";
+import { VoiceLive } from "@/components/VoiceLive";
 import { VoiceMirror } from "@/components/VoiceMirror";
 import { Celebrate } from "@/components/Celebrate";
-import { addSpoken } from "@/lib/progress";
 import { almost } from "@/lib/warmth";
 import { pronunciationGuide } from "@/lib/pronunciation";
 import { Mentor } from "@/components/Mentor";
@@ -42,6 +42,7 @@ function Dialog() {
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState("");
   const [listening, setListening] = useState(false);
+  const voice = useVoiceCapture();
   const [mic, setMic] = useState(false);
   const [xp, setXp] = useState<number | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -73,12 +74,11 @@ function Dialog() {
     if (r.kind === "wrong") setHelp(true);
   }
   async function talk() {
+    if (voice.on) return voice.stop();
     setListening(true);
-    const rec = startRecording();
-    const heard = await listen("en-US").promise;
+    const heard = await voice.capture("en-US");
     setListening(false);
-    void rec.stop().then((sec) => { if (heard.length) addSpoken(sec); });
-    check(heard);
+    if (heard.length) check(heard);
   }
 
   if (xp !== null) return (
@@ -146,7 +146,8 @@ function Dialog() {
             <button className="rounded-2xl bg-primary px-5 font-bold text-primary-foreground">OK</button>
           </form>
         ) : (
-          <button onClick={talk} disabled={listening} className={`mx-auto grid h-20 w-20 place-items-center rounded-full bg-primary text-primary-foreground ${listening ? "animate-pulse" : ""}`} aria-label="Falar"><Mic className="h-9 w-9" /></button>
+          <div className="flex flex-col items-center gap-2"><button onClick={talk} className={`mx-auto grid h-20 w-20 place-items-center rounded-full bg-primary text-primary-foreground ${listening ? "animate-pulse" : ""}`} aria-label="Falar"><Mic className="h-9 w-9" /></button>
+          <VoiceLive on={voice.on} level={voice.level} interim={voice.interim} message={voice.message} /></div>
         )}
         <div className="mt-3 flex justify-center gap-4 text-sm font-semibold text-muted-foreground">
           {!help && <button onClick={() => setHelp(true)} className="flex items-center gap-1"><Lightbulb className="h-4 w-4" /> Sugestões</button>}
