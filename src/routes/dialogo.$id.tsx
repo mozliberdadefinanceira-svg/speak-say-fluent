@@ -13,6 +13,7 @@ import { Celebrate } from "@/components/Celebrate";
 import { addSpoken } from "@/lib/progress";
 import { almost } from "@/lib/warmth";
 import { pronunciationGuide } from "@/lib/pronunciation";
+import { Mentor } from "@/components/Mentor";
 
 export const Route = createFileRoute("/dialogo/$id")({
   loader: ({ params }) => { const s = scenarioById(params.id); if (!s) throw notFound(); return { title: s.title }; },
@@ -97,6 +98,7 @@ function Dialog() {
         <h1 className="flex-1 font-display text-lg font-bold">{s.emoji} {s.title}</h1>
         <span className="text-sm font-semibold text-muted-foreground">{i + 1}/{s.turns.length}</span>
       </div>
+      <Mentor key={i} celebrating={i > 0 && !fb} message={fb ? "Sem pressa. Uma conversa aprende-se conversando." : "Estou contigo nesta conversa. A tua voz conta!"} />
       <div className="flex flex-1 flex-col gap-3 pb-4">
         {log.map((l, k) => (
           <div key={k} className={`max-w-[85%] rounded-3xl p-4 ${l.who === "them" ? "self-start bg-card border border-border" : "self-end bg-primary text-primary-foreground"}`}>

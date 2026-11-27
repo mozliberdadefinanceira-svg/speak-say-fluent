@@ -1,0 +1,86 @@
+import { useState } from "react";
+import { BookOpen, NotebookPen, Search, Volume2, Snail, Check } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { MASCOT_ASSETS, MENTOR_GREETING, bookWords } from "@/lib/mentor";
+import { ptOf } from "@/lib/content";
+import { useProgress, update } from "@/lib/progress";
+import { speak } from "@/lib/speech";
+import { pronunciationGuide } from "@/lib/pronunciation";
+import { explanations } from "@/lib/explain";
+import { cn } from "@/lib/utils";
+
+type Crop = keyof typeof MASCOT_ASSETS;
+
+export function Mascot({ crop = "full", celebrating = false, className }: { crop?: Crop; celebrating?: boolean; className?: string }) {
+  return <img src={MASCOT_ASSETS[crop]} alt="NanoLingo, o teu mentor, com o livro B2" draggable={false}
+    className={cn("object-contain", celebrating ? "mentor-celebrate" : "mentor-breathe", className)} />;
+}
+
+/** All mascot surfaces open the same local notebook without interrupting the lesson. */
+export function Mentor({ welcome = false, message, celebrating = false, crop = "avatar" }: { welcome?: boolean; message?: string; celebrating?: boolean; crop?: Crop }) {
+  const p = useProgress();
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<"words" | "notes" | "rules">("words");
+  const [query, setQuery] = useState("");
+  const [note, setNote] = useState("");
+  const [saved, setSaved] = useState(false);
+  const words = bookWords(p);
+  const filtered = words.filter((w) => `${w.en} ${ptOf(w, p.locale)}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+  const rules = [...new Set(words.flatMap((w) => explanations(w.en)))];
+
+  return <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (value) { setNote(p.mentorNote ?? ""); setSaved(false); } }}>
+    <div className={cn("flex items-center", welcome ? "mb-6 gap-3 py-2" : "gap-2 py-1")}>
+      <DialogTrigger asChild>
+        <Button variant="ghost" title="Abrir o livro B2" aria-label="Abrir o livro B2 do NanoLingo"
+          className={cn("h-auto shrink-0 p-0 hover:bg-transparent", welcome ? "w-32 sm:w-40" : crop === "full" ? "w-36" : "w-16")}>
+          <Mascot crop={welcome ? "half" : crop} celebrating={celebrating} className="w-full" />
+        </Button>
+      </DialogTrigger>
+      <div className="min-w-0 flex-1">
+        {welcome ? <>
+          <div className="mentor-bubble border border-primary/20 bg-secondary px-4 py-3">
+            <p className="font-display text-xl font-bold">Olá! Vamos aprender juntos?</p>
+            <p className="mt-1 text-sm text-muted-foreground">A tua voz tem lugar aqui. Um passo de cada vez!</p>
+            <Button variant="ghost" size="sm" onClick={() => speak(MENTOR_GREETING)} aria-label="Ouvir boas-vindas em inglês" className="mt-2 px-0 text-primary">
+              <Volume2 /> Hi! You've got this!
+            </Button>
+          </div>
+          <DialogTrigger asChild><Button variant="link" size="sm" className="mt-1 px-0"><BookOpen /> Meu livro B2</Button></DialogTrigger>
+        </> : <>
+          {message && <p className="text-sm font-semibold text-muted-foreground">{message}</p>}
+          <DialogTrigger asChild><Button variant="link" size="sm" className="px-0"><BookOpen /> Livro B2</Button></DialogTrigger>
+        </>}
+      </div>
+    </div>
+    <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg p-5 sm:max-w-lg">
+      <div className="flex items-center gap-3 pr-6">
+        <Mascot crop="avatar" className="w-16 shrink-0" />
+        <div><DialogTitle className="font-display text-2xl">Meu livro B2</DialogTitle><DialogDescription>As tuas palavras, descobertas e anotações.</DialogDescription></div>
+      </div>
+      <div role="tablist" aria-label="Secções do livro" className="grid grid-cols-3 gap-1 border-b border-border pb-2">
+        {([['words', 'Palavras'], ['notes', 'Notas'], ['rules', 'Regras']] as const).map(([id, label]) =>
+          <Button key={id} role="tab" aria-selected={tab === id} aria-controls={`book-${id}`} id={`tab-${id}`} variant={tab === id ? "secondary" : "ghost"} onClick={() => setTab(id)}>{label}</Button>)}
+      </div>
+      <div role="tabpanel" id={`book-${tab}`} aria-labelledby={`tab-${tab}`}>
+        {tab === "words" && <>
+          <label className="mb-4 flex items-center gap-2 rounded-md border border-input bg-card px-3 py-2"><Search className="h-4 w-4 shrink-0 text-muted-foreground" /><input aria-label="Procurar no livro" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Procurar uma expressão…" className="w-full min-w-0 bg-transparent outline-hidden" /></label>
+          <div className="divide-y divide-border">
+            {filtered.map((w) => <div key={w.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-3">
+              <div className="min-w-0"><p className="break-words font-bold">{w.en}</p><p className="text-sm text-muted-foreground">{ptOf(w, p.locale)}</p><p className="text-xs text-primary">{pronunciationGuide(w.en)}</p></div>
+              <div className="flex shrink-0 gap-1"><Button variant="ghost" size="icon" title={`Ouvir ${w.en}`} aria-label={`Ouvir ${w.en}`} onClick={() => speak(w.en)}><Volume2 /></Button><Button variant="ghost" size="icon" title={`Ouvir ${w.en} devagar`} aria-label={`Ouvir ${w.en} devagar`} onClick={() => speak(w.en, { slow: true })}><Snail /></Button></div>
+            </div>)}
+          </div>
+          {!filtered.length && <p className="py-5 text-center text-sm text-muted-foreground">Nenhuma expressão encontrada.</p>}
+        </>}
+        {tab === "notes" && <div className="space-y-3">
+          <label htmlFor="mentor-note" className="block text-sm font-semibold">As minhas descobertas</label>
+          <textarea id="mentor-note" value={note} onChange={(e) => { setNote(e.target.value); setSaved(false); }} rows={8} placeholder="Uma palavra nova, uma frase que quero lembrar…" className="w-full resize-y rounded-md border border-input bg-card p-3 outline-hidden focus:ring-2 focus:ring-ring" />
+          <Button onClick={() => { update((current) => ({ ...current, mentorNote: note })); setSaved(true); }}><NotebookPen /> Guardar notas</Button>
+          {saved && <p role="status" className="flex items-center gap-1 text-sm text-success"><Check className="h-4 w-4" /> Notas guardadas neste dispositivo.</p>}
+        </div>}
+        {tab === "rules" && <div className="space-y-4">{rules.map((rule) => <p key={rule} className="border-l-2 border-primary pl-3 text-sm leading-relaxed">{rule}</p>)}{!rules.length && <p className="text-sm text-muted-foreground">Cada expressão praticada traz novas descobertas. Continua — estou contigo!</p>}</div>}
+      </div>
+    </DialogContent>
+  </Dialog>;
+}

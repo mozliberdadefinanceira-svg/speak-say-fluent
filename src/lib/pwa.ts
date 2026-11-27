@@ -1,3 +1,5 @@
+import { MASCOT_ASSETS } from "./mentor";
+
 const PREVIEW_LABEL = /^(?:id-preview|preview)(?:-[a-z0-9]+)?--.+$/;
 const ROUTES = ["/", "/jogos", "/coisas", "/definicoes", "/aquecimento"];
 
@@ -23,4 +25,5 @@ export async function registerOffline() {
   await navigator.serviceWorker.ready;
   // Warm the main pages so every area opens without data.
   ROUTES.forEach((r) => fetch(r, { credentials: "same-origin" }).catch(() => {}));
+  Object.values(MASCOT_ASSETS).forEach((url) => fetch(url).catch(() => {}));
 }

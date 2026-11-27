@@ -164,3 +164,10 @@
 @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
 body { font-family: var(--font-sans); }
 @utility animate-shake { animation: shake 0.3s ease-in-out; }
+
+.mentor-bubble { position: relative; border-radius: 1rem 1rem 1rem 0; }
+.mentor-breathe { animation: mentor-breathe 4s ease-in-out infinite; transform-origin: bottom center; }
+.mentor-celebrate { animation: mentor-jump 700ms ease-out both; transform-origin: bottom center; }
+@keyframes mentor-breathe { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.015); } }
+@keyframes mentor-jump { 0%,100% { transform: translateY(0); } 35% { transform: translateY(-18px) rotate(-4deg); } 65% { transform: translateY(0) scale(1.03,.97); } }
+@media (prefers-reduced-motion: reduce) { .mentor-breathe, .mentor-celebrate { animation: none; } }

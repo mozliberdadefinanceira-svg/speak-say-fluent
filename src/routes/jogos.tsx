@@ -11,6 +11,7 @@ import { FEVER_CARD_SECONDS, FEVER_ROUND_SECONDS, REVENGE_POINTS, feverCardSecon
 import { MATCH_PAIRS, MATCH_ROUND_SECONDS, matchPoints } from "@/lib/match";
 import type { Word } from "@/lib/content";
 import { getPersonalItems, selectPersonalItems } from "@/lib/personal";
+import { Mentor } from "@/components/Mentor";
 
 export const Route = createFileRoute("/jogos")({
   head: () => ({ meta: [
@@ -29,6 +30,7 @@ function Games() {
   return (
     <Shell>
       <h1 className="mb-6 font-display text-3xl font-bold">Minijogos</h1>
+      {!g && <Mentor message="Vamos brincar com o que já aprendeste? Estou na tua equipa!" />}
       {!g && (
         <div className="space-y-3">
           <p className="text-sm font-bold uppercase tracking-wider text-muted-foreground">😎 Modo casual · 60 segundos</p>
@@ -138,7 +140,7 @@ function Builder({ onExit }: { onExit: () => void }) {
 function End({ pts, total, onExit, revenge = 0, onRevenge }: { pts: number; total: number; onExit: () => void; revenge?: number; onRevenge?: () => void }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-      <div className="text-6xl">🎯</div>
+      <Mentor crop="full" celebrating message="Cada partida faz a tua confiança crescer!" />
       <h2 className="font-display text-3xl font-bold">{pts}/{total}</h2>
       {onRevenge && <RevengeButton count={revenge} onClick={onRevenge} />}
       <button onClick={onExit} className="w-full rounded-2xl bg-primary py-4 font-bold text-primary-foreground">Voltar aos jogos</button>
@@ -244,7 +246,7 @@ function FeverRush({ onExit }: { onExit: () => void }) {
     const record = score > high;
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-        <div className="text-6xl">{record ? "🏆" : "🔥"}</div>
+        <Mentor crop="full" celebrating message={record ? "Novo recorde! Que orgulho de ti!" : "Mais uma partida, mais um passo teu!"} />
         <p className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Pontuação</p>
         <h2 className="font-display text-6xl font-bold text-primary">{score}</h2>
         <p className="font-semibold">Recorde: {Math.max(high, score)} · Melhor combo: {best}</p>
@@ -272,6 +274,7 @@ function FeverRush({ onExit }: { onExit: () => void }) {
           {fever ? "🔥 MODO FEBRE 🔥" : "combo"} · {mult}x pontos
         </p>
       </div>
+      <Mentor key={combo} celebrating={comboMilestone(combo)} message={fever ? "Estás em chamas!" : "Estou na tua equipa!"} />
       <button onClick={() => speak(w.en)} className={`w-full rounded-3xl border-2 bg-card p-6 text-center ${flash === false ? "border-destructive" : flash ? "border-success" : "border-border"}`}>
         <span className="block font-display text-4xl font-bold">{w.en}</span>
         <span className="mt-1 flex items-center justify-center gap-1 text-sm text-muted-foreground"><Volume2 className="h-4 w-4" />toca para ouvir</span>
@@ -355,7 +358,7 @@ function MatchMadness({ onExit }: { onExit: () => void }) {
     const high = prevHigh.current; const record = score > high;
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-        <div className="text-6xl">{record ? "🏆" : "🧠"}</div>
+        <Mentor crop="full" celebrating message={record ? "Novo recorde! Que orgulho de ti!" : "Estás a construir uma memória incrível!"} />
         <h2 className="font-display text-6xl font-bold text-primary">{score}</h2>
         <p className="font-semibold">Pares: {pairs} · Melhor combo: {best} · Recorde: {Math.max(high, score)}</p>
         <p className="rounded-2xl bg-secondary px-4 py-3 font-bold">{revenge === "done" ? "Revanche feita! Pontos recuperados." : record ? "Novo recorde!" : `Faltaram ${high - score} pontos para o teu recorde!`}</p>
@@ -372,6 +375,7 @@ function MatchMadness({ onExit }: { onExit: () => void }) {
       <div className="flex items-center justify-between font-bold">
         <span>⏱️ {time}s</span><span>{combo}× combo</span><span>{score} pts</span>
       </div>
+      <Mentor key={combo} celebrating={comboMilestone(combo)} message={combo >= 3 ? "Que combinação! Continua!" : "Um par de cada vez. Tu consegues!"} />
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2">{left.map((w, k) => <button key={k} onClick={() => pickL(k)} className={`w-full ${cls(selL === k, hit?.[0] === k, miss?.[0] === k)}`}>{w.en}</button>)}</div>
         <div className="space-y-2">{right.map((w, k) => <button key={k} onClick={() => pickR(k)} className={`w-full ${cls(selR === k, hit?.[1] === k, miss?.[1] === k)}`}>{ptOf(w, locale)}</button>)}</div>
@@ -432,7 +436,7 @@ function Casual60({ mode, onExit }: { mode: "clock" | "sounds"; onExit: () => vo
     const record = score > prevHigh.current;
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-        <div className="text-6xl animate-bounce">{record ? "🏆" : "🎉"}</div>
+        <Mentor crop="full" celebrating message={record ? "Novo recorde! Que orgulho de ti!" : "Olha quantas palavras já reconheces!"} />
         <h2 className="font-display text-6xl font-bold text-primary">{score}</h2>
         <p className="font-semibold">{hits} acertos · Recorde: {Math.max(prevHigh.current, score)}</p>
         <p className="rounded-2xl bg-secondary px-4 py-3 font-bold">{record ? "Novo recorde! Estás em chamas! 🔥" : `${cheer(score)} Faltaram ${prevHigh.current - score} pontos para o recorde.`}</p>
@@ -444,6 +448,7 @@ function Casual60({ mode, onExit }: { mode: "clock" | "sounds"; onExit: () => vo
   return (
     <div className={`flex flex-1 flex-col items-center gap-5 rounded-3xl border-4 p-4 ${combo >= 5 ? "border-accent shadow-[0_0_24px_var(--color-accent)]" : "border-transparent"}`}>
       <div className="flex w-full justify-between font-bold"><span>⏱️ {time}s</span><span>{score} pts</span><span>{combo >= 3 ? `🔥 ${combo}x` : `${combo}x`}</span></div>
+      <Mentor key={combo} celebrating={comboMilestone(combo)} message={combo >= 3 ? "Que ritmo! Continua!" : "Vamos juntos, palavra a palavra!"} />
       <button onClick={() => speak(w.en)} className={`w-full rounded-3xl border-2 bg-card p-8 text-center transition ${flash === false ? "animate-shake border-destructive" : flash ? "scale-105 border-success" : "border-border"}`}>
         {mode === "clock"
           ? <span className="block font-display text-4xl font-bold">{ptOf(w, locale)}</span>

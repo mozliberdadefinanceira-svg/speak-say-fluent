@@ -17,6 +17,7 @@ export type Progress = {
   spoken?: { day: string; seconds: number };
   onboarded?: boolean;
   casualHigh?: number;
+  mentorNote?: string;
 };
 
 const KEY = "nanolingo:v1";

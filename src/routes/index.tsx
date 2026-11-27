@@ -10,6 +10,7 @@ import { ClipboardCheck } from "lucide-react";
 import { dailyPersonalItems, dismissWarmup, getPersonalItems, warmupDue } from "@/lib/personal";
 import { pronunciationGuide } from "@/lib/pronunciation";
 import { speak } from "@/lib/speech";
+import { Mentor } from "@/components/Mentor";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -51,6 +52,8 @@ function Home() {
           <span className="rounded-full bg-secondary px-3 py-1">⭐ {p.xp} XP</span>
         </div>
       </header>
+
+      <Mentor welcome />
 
       <div className="mb-4 flex items-center gap-3 rounded-3xl border-2 border-accent/40 bg-accent/10 p-4">
         <span className="text-3xl">🎙️</span>

@@ -10,6 +10,7 @@ import { almost, comboMilestone } from "@/lib/warmth";
 import { useProgress, addSpoken, recordAnswer, statusOf, isFocused, toggleFocus } from "@/lib/progress";
 import { PronunciationGuide } from "@/components/PronunciationGuide";
 import { WordVisual } from "@/components/WordVisual";
+import { Mentor } from "@/components/Mentor";
 
 export type StepType = "sayEn" | "sayPt" | "listen" | "inverted";
 export type Step = { type: StepType; word: Word; key: number };
@@ -227,6 +228,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
         {timer ? <span className={`w-10 text-right font-display text-lg font-bold ${left <= 3 ? "text-destructive" : ""}`}>{left}s</span> : null}
       </div>
 
+      <Mentor key={`${s.key}-${combo}`} celebrating={!!fb?.ok} message={fb?.ok ? (combo >= 3 ? "Que ritmo! A tua confiança está a crescer." : "Conseguiste! Cada palavra é uma conquista.") : fb || miss !== null ? "Respira. Estou contigo — vamos tentar com calma." : "Um passo de cada vez. Confio em ti!"} />
       <p className="text-center text-sm font-bold uppercase tracking-wider text-muted-foreground">{prompt}</p>
       <div className="my-5 flex flex-col items-center gap-3 text-center">
         {s.type === "sayEn" && (

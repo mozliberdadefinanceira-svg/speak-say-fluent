@@ -25,3 +25,5 @@
 - [x] Missão inicial de vitória, espelho de voz, sons de conquista, combo de fala, tempo falado hoje, jogos casuais de 60s, tom caloroso.
 - [x] Celebração ao fim de lições/vitórias com convite "mais 60 segundos" e frases acolhedoras.
 - [x] Polimento: feedback sonoro/visual instantâneo em todos os exercícios e jogos, sensação de conquista contínua.
+- [x] Integrar a arte oficial em três recortes transparentes, boas-vindas e livro B2 com vocabulário, notas locais e regras.
+- [x] Mostrar o mentor nas práticas, combos, celebrações e revisão vazia; verificar em tema claro/escuro, celular e computador. Áudio verificado por chamada en-US, não por escuta real.

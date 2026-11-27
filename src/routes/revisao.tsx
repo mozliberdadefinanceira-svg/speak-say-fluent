@@ -6,6 +6,7 @@ import { Session, drillSteps } from "@/components/Session";
 import { ALL_WORDS, shuffle, type Word } from "@/lib/content";
 import { getPersonalItems } from "@/lib/personal";
 import { reviewIds, useProgress } from "@/lib/progress";
+import { Mentor } from "@/components/Mentor";
 
 export const Route = createFileRoute("/revisao")({
   head: () => ({ meta: [
@@ -34,7 +35,8 @@ function Review() {
       </div>
       {done || !words.length ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-          <CheckCircle2 className="h-20 w-20 text-success" />
+          <Mentor crop="full" celebrating={done} message={done ? "Mais uma conquista tua!" : "Tudo em dia. Que orgulho do teu caminho!"} />
+          <CheckCircle2 className="h-8 w-8 text-success" />
           <h2 className="font-display text-3xl font-bold">{words.length ? "Revisão feita!" : "Nada para rever"}</h2>
           <p className="text-muted-foreground">{reviewIds(p).length ? `Ainda ${reviewIds(p).length} para rever — volta quando quiseres.` : "Nada para rever hoje — as próximas revisões voltam no dia certo."}</p>
           <Link to="/" className="w-full max-w-sm rounded-2xl bg-primary py-4 font-bold text-primary-foreground">Voltar ao início</Link>

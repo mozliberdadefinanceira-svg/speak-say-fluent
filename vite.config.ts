@@ -27,6 +27,11 @@ export default defineConfig({
           skipWaiting: true,
           runtimeCaching: [
             {
+              urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/__l5e/assets-v1/"),
+              handler: "CacheFirst",
+              options: { cacheName: "mascot-media", cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 30 } },
+            },
+            {
               urlPattern: ({ request, url }) => request.mode === "navigate" && !url.pathname.startsWith("/~oauth"),
               handler: "NetworkFirst",
               options: { cacheName: "pages", networkTimeoutSeconds: 3, expiration: { maxEntries: 60 } },
