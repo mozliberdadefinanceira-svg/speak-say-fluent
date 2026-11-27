@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ChevronDown, Flame, Lock, Play, Trophy, Volume2, X } from "lucide-react";
+import { ChevronDown, Flame, Lock, Play, RotateCcw, Trophy, Volume2, X } from "lucide-react";
 import { Shell, Dot } from "@/components/Shell";
 import { WordVisual } from "@/components/WordVisual";
 import { LEVELS, levelWords, ptOf, gradeName, topicLabel } from "@/lib/content";
@@ -68,6 +68,14 @@ function Home() {
           </Link>
         )}
       </section>
+
+      {review > 0 && (
+        <Link to="/revisao" className="mb-8 flex items-center gap-3 rounded-3xl border-2 border-destructive/40 bg-card p-4">
+          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-destructive/10 text-destructive"><RotateCcw className="h-5 w-5" /></span>
+          <span className="flex-1"><b className="block font-display text-lg">Limpar erros</b><span className="text-sm text-muted-foreground">{review} {review === 1 ? "palavra" : "palavras"} para rever · revisão rápida</span></span>
+          <Play className="h-5 w-5 text-primary" />
+        </Link>
+      )}
 
       <div className="mb-5">
         <h2 className="font-display text-2xl font-bold">A tua trilha completa</h2>

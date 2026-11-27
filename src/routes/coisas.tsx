@@ -133,9 +133,9 @@ function AddObject({ locale, onClose }: { locale: "mz" | "br"; onClose: () => vo
     if (alternatives[0]) updateName(alternatives[0]);
   };
   const save = () => {
-    if (!name.trim() || !english.trim() || !photo) return;
+    if (!name.trim() || !english.trim()) return;
     try {
-      addPersonalItem(createPersonalItem(name, english, photo));
+      addPersonalItem(createPersonalItem(name, english, photo || undefined));
       speak(english);
       onClose();
     } catch { setError("Não foi possível guardar a foto. Tenta uma imagem mais pequena."); }
@@ -146,7 +146,7 @@ function AddObject({ locale, onClose }: { locale: "mz" | "br"; onClose: () => vo
       <div className="mx-auto max-w-md rounded-3xl border-2 border-border bg-card p-5 shadow-[var(--shadow-pop)]">
         <div className="mb-4 flex items-center justify-between"><h2 id="add-object-title" className="font-display text-2xl font-bold">Novo objeto pessoal</h2><button onClick={onClose} className="font-bold text-muted-foreground">Fechar</button></div>
         <label className={`flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-3xl border-2 border-dashed border-primary bg-secondary font-bold text-secondary-foreground ${photo ? "h-48" : ""}`}>
-          {photo ? <img src={photo} alt="Objeto escolhido" className="h-full max-h-44 w-full object-cover" /> : <><Camera className="h-9 w-9" />Tirar foto ou escolher imagem</>}
+          {photo ? <img src={photo} alt="Objeto escolhido" className="h-full max-h-44 w-full object-cover" /> : <><Camera className="h-9 w-9" />Tirar foto ou escolher imagem<span className="text-xs font-semibold opacity-70">Opcional — sem foto usamos um ícone</span></>}
           <input type="file" accept="image/*" capture="environment" className="hidden" onChange={async (event) => {
             const file = event.target.files?.[0];
             if (!file) return;
@@ -163,7 +163,7 @@ function AddObject({ locale, onClose }: { locale: "mz" | "br"; onClose: () => vo
         <p className="mt-1 text-xs text-muted-foreground">A sugestão funciona offline para objetos comuns e pode ser editada.</p>
         {english.trim() && <div className="mt-4"><PronunciationGuide text={english.trim()} /></div>}
         {error && <p role="alert" className="mt-3 text-sm font-semibold text-destructive">{error}</p>}
-        <button disabled={!name.trim() || !english.trim() || !photo} onClick={save} className="mt-5 w-full rounded-2xl bg-primary py-4 font-bold text-primary-foreground disabled:opacity-40">Guardar e ouvir</button>
+        <button disabled={!name.trim() || !english.trim()} onClick={save} className="mt-5 w-full rounded-2xl bg-primary py-4 font-bold text-primary-foreground disabled:opacity-40">Guardar e ouvir</button>
       </div>
     </div>
   );

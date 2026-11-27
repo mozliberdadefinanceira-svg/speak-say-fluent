@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { Volume2 } from "lucide-react";
 import { Shell } from "@/components/Shell";
 import { MicButton } from "@/components/Session";
-import { ALL_WORDS, SENTENCES, helpOptions, ptOf, ptAnswers, shuffle } from "@/lib/content";
+import { ALL_WORDS, SENTENCES, levelWords, helpOptions, ptOf, ptAnswers, shuffle } from "@/lib/content";
 import { isMatch, speak, speechLang, tone } from "@/lib/speech";
-import { useProgress, update } from "@/lib/progress";
-import { FEVER_CARD_SECONDS, FEVER_ROUND_SECONDS, feverMultiplier, feverPoints, isFever } from "@/lib/fever";
+import { recordAnswer, useProgress, update } from "@/lib/progress";
+import { FEVER_CARD_SECONDS, FEVER_ROUND_SECONDS, REVENGE_POINTS, feverCardSeconds, feverMultiplier, feverPoints, isFever } from "@/lib/fever";
 import { MATCH_PAIRS, MATCH_ROUND_SECONDS, matchPoints } from "@/lib/match";
 import type { Word } from "@/lib/content";
 import { getPersonalItems, selectPersonalItems } from "@/lib/personal";
@@ -131,6 +131,53 @@ function End({ pts, total, onExit }: { pts: number; total: number; onExit: () =>
   );
 }
 
+/** Easy words first (1st–2nd grade), then the rest, so the first wins come fast. */
+function easyFirst(extra: Word[] = []): Word[] {
+  const easy = shuffle([...levelWords(1), ...levelWords(2)]).slice(0, 8);
+  return [...easy, ...shuffle([...ALL_WORDS.filter((w) => !easy.some((e) => e.id === w.id)), ...extra])];
+}
+
+/** Revenge round: replay missed words calmly to master them and win points back. */
+function Revenge({ words, onDone }: { words: Word[]; onDone: (points: number) => void }) {
+  const { locale } = useProgress();
+  const [i, setI] = useState(0);
+  const [pts, setPts] = useState(0);
+  const [fb, setFb] = useState<boolean | null>(null);
+  const w = words[i];
+  const [opts, setOpts] = useState<string[]>([]);
+  useEffect(() => { if (w) { setOpts(helpOptions(w, locale)); speak(w.en); } else onDone(pts); }, [i]);
+  if (!w) return null;
+  const go = (ok: boolean) => {
+    if (fb !== null) return;
+    tone(ok); setFb(ok); recordAnswer(w.id, ok);
+    const next = ok ? pts + REVENGE_POINTS : pts;
+    if (ok) setPts(next);
+    setTimeout(() => { setFb(null); setI(i + 1); }, 900);
+  };
+  return (
+    <div className="flex flex-1 flex-col items-center gap-5">
+      <p className="text-sm font-extrabold uppercase tracking-widest text-accent">⚔️ Rodada de Revanche · {i + 1}/{words.length}</p>
+      <p className="font-bold">+{pts} pts recuperados</p>
+      <button onClick={() => speak(w.en)} className="w-full rounded-3xl border-2 border-border bg-card p-6 text-center">
+        <span className="block font-display text-4xl font-bold">{w.en}</span>
+        <span className="mt-1 flex items-center justify-center gap-1 text-sm text-muted-foreground"><Volume2 className="h-4 w-4" />toca para ouvir</span>
+      </button>
+      <div className="grid w-full grid-cols-2 gap-2">
+        {opts.map((o) => (
+          <button key={o} onClick={() => go(o === ptOf(w, locale))} className={`rounded-2xl border-2 p-4 font-bold ${fb !== null && o === ptOf(w, locale) ? "border-success bg-success/10" : "border-border bg-card"}`}>{o}</button>
+        ))}
+      </div>
+      {fb === null && <MicButton key={i} lang={speechLang("pt", locale)} onResult={(a) => a.length && go(isMatch(a, ptAnswers(w)))} />}
+      {fb !== null && <p className="font-display text-2xl font-bold">{fb ? "✅ Dominada!" : `💡 ${ptOf(w, locale)}`}</p>}
+    </div>
+  );
+}
+
+function RevengeButton({ count, onClick }: { count: number; onClick: () => void }) {
+  if (!count) return null;
+  return <button onClick={onClick} className="w-full rounded-2xl border-2 border-accent bg-accent/10 py-4 font-bold">⚔️ Rodada de Revanche · {count} {count === 1 ? "palavra" : "palavras"} (+{REVENGE_POINTS} pts cada)</button>;
+}
+
 function FeverRush({ onExit }: { onExit: () => void }) {
   const { locale, feverHigh = 0 } = useProgress();
   const [run, setRun] = useState(0);
@@ -141,14 +188,16 @@ function FeverRush({ onExit }: { onExit: () => void }) {
   const [best, setBest] = useState(0);
   const [i, setI] = useState(0);
   const [flash, setFlash] = useState<null | boolean>(null);
-  const [deck, setDeck] = useState(() => shuffle(ALL_WORDS));
+  const [deck, setDeck] = useState(() => easyFirst());
   const [opts, setOpts] = useState<string[]>([]);
+  const [missed, setMissed] = useState<Word[]>([]);
+  const [revenge, setRevenge] = useState<"no" | "play" | "done">("no");
   const prevHigh = useRef(feverHigh);
   const over = time <= 0;
   const w = deck[i % deck.length]!;
   const fever = isFever(combo);
 
-  useEffect(() => { setOpts(helpOptions(w, locale)); setCardTime(FEVER_CARD_SECONDS); speak(w.en); }, [i, run]);
+  useEffect(() => { setOpts(helpOptions(w, locale)); setCardTime(feverCardSeconds(i)); speak(w.en); }, [i, run]);
   useEffect(() => {
     if (over) return;
     const t = setInterval(() => { setTime((x) => x - 1); setCardTime((c) => c - 1); }, 1000);
@@ -165,14 +214,16 @@ function FeverRush({ onExit }: { onExit: () => void }) {
     tone(ok); setFlash(ok);
     setTimeout(() => setFlash(null), 250);
     if (ok) { setScore((s) => s + feverPoints(combo)); setCombo(combo + 1); setBest(Math.max(best, combo + 1)); }
-    else setCombo(0);
+    else { setCombo(0); setMissed((m) => (m.some((x) => x.id === w.id) ? m : [...m, w])); }
     setI((x) => x + 1);
   }
   function restart() {
     prevHigh.current = Math.max(prevHigh.current, score);
-    setDeck(shuffle(ALL_WORDS)); setScore(0); setCombo(0); setBest(0); setI(0); setTime(FEVER_ROUND_SECONDS); setRun((r) => r + 1);
+    setMissed([]); setRevenge("no");
+    setDeck(easyFirst()); setScore(0); setCombo(0); setBest(0); setI(0); setTime(FEVER_ROUND_SECONDS); setRun((r) => r + 1);
   }
 
+  if (over && revenge === "play") return <Revenge words={missed} onDone={(pts) => { setScore((x) => x + pts); setRevenge("done"); }} />;
   if (over) {
     const high = prevHigh.current;
     const record = score > high;
@@ -183,8 +234,9 @@ function FeverRush({ onExit }: { onExit: () => void }) {
         <h2 className="font-display text-6xl font-bold text-primary">{score}</h2>
         <p className="font-semibold">Recorde: {Math.max(high, score)} · Melhor combo: {best}</p>
         <p className="rounded-2xl bg-secondary px-4 py-3 font-bold">
-          {record ? "Novo recorde! Consegues ir ainda mais longe?" : high - score === 0 ? "Empataste com o teu recorde! Só falta 1 ponto." : `Faltaram apenas ${high - score} pontos para bater o teu recorde!`}
+          {revenge === "done" ? "Revanche feita! Pontos recuperados." : record ? "Novo recorde! Consegues ir ainda mais longe?" : high - score === 0 ? "Empataste com o teu recorde! Só falta 1 ponto." : `Faltaram apenas ${high - score} pontos para bater o teu recorde!`}
         </p>
+        {revenge === "no" && <RevengeButton count={missed.length} onClick={() => setRevenge("play")} />}
         <button onClick={restart} className="w-full animate-pulse rounded-3xl bg-primary py-5 font-display text-2xl font-bold text-primary-foreground shadow-[var(--shadow-pop)]">Jogar Novamente ⚡</button>
         <button onClick={onExit} className="w-full rounded-2xl bg-muted py-3 font-bold">Voltar aos jogos</button>
       </div>
@@ -197,7 +249,7 @@ function FeverRush({ onExit }: { onExit: () => void }) {
         <span>⏱️ {time}s</span><span>{score} pts</span><span>🏆 {Math.max(feverHigh, prevHigh.current)}</span>
       </div>
       <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-        <div className="h-full bg-primary transition-all" style={{ width: `${(cardTime / FEVER_CARD_SECONDS) * 100}%` }} />
+        <div className="h-full bg-primary transition-all" style={{ width: `${(cardTime / feverCardSeconds(i)) * 100}%` }} />
       </div>
       <div className={`text-center transition-transform ${flash ? "scale-125" : ""}`}>
         <p className="font-display text-5xl font-bold">{combo}×</p>
@@ -223,7 +275,7 @@ function MatchMadness({ onExit }: { onExit: () => void }) {
   const { locale, matchHigh = 0 } = useProgress();
   const pool = useRef<Word[]>([]);
   const draw = (taken: Word[]): Word => {
-    if (!pool.current.length) pool.current = shuffle([...ALL_WORDS, ...getPersonalItems(), ...getPersonalItems()]);
+    if (!pool.current.length) pool.current = easyFirst(getPersonalItems()).reverse();
     let w = pool.current.pop()!;
     let guard = 0;
     while (taken.some((t) => t.id === w.id || ptOf(t, locale) === ptOf(w, locale)) && guard++ < 50) {
@@ -245,6 +297,8 @@ function MatchMadness({ onExit }: { onExit: () => void }) {
   const [combo, setCombo] = useState(0);
   const [best, setBest] = useState(0);
   const [run, setRun] = useState(0);
+  const [missed, setMissed] = useState<Word[]>([]);
+  const [revenge, setRevenge] = useState<"no" | "play" | "done">("no");
   const last = useRef(Date.now());
   const prevHigh = useRef(matchHigh);
   const over = time <= 0;
@@ -274,13 +328,14 @@ function MatchMadness({ onExit }: { onExit: () => void }) {
           return L.map((x, k) => (k === l ? nw : x)); });
         setHit(null);
       }, 250);
-    } else { setCombo(0); setMiss([l, r]); setTimeout(() => setMiss(null), 350); }
+    } else { const w = left[l]!; setMissed((m) => (m.some((x) => x.id === w.id) ? m : [...m, w])); setCombo(0); setMiss([l, r]); setTimeout(() => setMiss(null), 350); }
     setSelL(null); setSelR(null);
   };
   const pickL = (k: number) => { if (hit) return; speak(left[k]!.en); if (selR !== null) tryPair(k, selR); else setSelL(k); };
   const pickR = (k: number) => { if (hit) return; if (selL !== null) tryPair(selL, k); else setSelR(k); };
-  const restart = () => { prevHigh.current = Math.max(prevHigh.current, score); setScore(0); setPairs(0); setCombo(0); setBest(0); setTime(MATCH_ROUND_SECONDS); setSelL(null); setSelR(null); setRun((x) => x + 1); };
+  const restart = () => { prevHigh.current = Math.max(prevHigh.current, score); setScore(0); setPairs(0); setCombo(0); setBest(0); setTime(MATCH_ROUND_SECONDS); setSelL(null); setSelR(null); setMissed([]); setRevenge("no"); pool.current = []; setRun((x) => x + 1); };
 
+  if (over && revenge === "play") return <Revenge words={missed} onDone={(pts) => { setScore((x) => x + pts); setRevenge("done"); }} />;
   if (over) {
     const high = prevHigh.current; const record = score > high;
     return (
@@ -288,7 +343,8 @@ function MatchMadness({ onExit }: { onExit: () => void }) {
         <div className="text-6xl">{record ? "🏆" : "🧠"}</div>
         <h2 className="font-display text-6xl font-bold text-primary">{score}</h2>
         <p className="font-semibold">Pares: {pairs} · Melhor combo: {best} · Recorde: {Math.max(high, score)}</p>
-        <p className="rounded-2xl bg-secondary px-4 py-3 font-bold">{record ? "Novo recorde!" : `Faltaram ${high - score} pontos para o teu recorde!`}</p>
+        <p className="rounded-2xl bg-secondary px-4 py-3 font-bold">{revenge === "done" ? "Revanche feita! Pontos recuperados." : record ? "Novo recorde!" : `Faltaram ${high - score} pontos para o teu recorde!`}</p>
+        {revenge === "no" && <RevengeButton count={missed.length} onClick={() => setRevenge("play")} />}
         <button onClick={restart} className="w-full animate-pulse rounded-3xl bg-primary py-5 font-display text-2xl font-bold text-primary-foreground shadow-[var(--shadow-pop)]">Jogar Novamente ⚡</button>
         <button onClick={onExit} className="w-full rounded-2xl bg-muted py-3 font-bold">Voltar aos jogos</button>
       </div>

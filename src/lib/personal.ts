@@ -94,6 +94,18 @@ const OBJECT_TRANSLATIONS: Record<string, string> = {
   telemovel: "Cell phone", televisao: "TV", toalha: "Towel", travesseiro: "Pillow",
 };
 
+const OBJECT_EMOJIS: Record<string, string> = {
+  water: "💧", bed: "🛏️", key: "🔑", keys: "🔑", "cell phone": "📱", phone: "☎️", book: "📖", bag: "👜",
+  backpack: "🎒", chair: "🪑", shirt: "👕", "t-shirt": "👕", pen: "🖊️", pencil: "✏️", charger: "🔌",
+  wallet: "👛", house: "🏠", jacket: "🧥", hat: "👒", cap: "🧢", computer: "💻", glass: "🥛", bottle: "🍼",
+  knife: "🔪", fork: "🍴", mirror: "🪞", toothbrush: "🪥", umbrella: "☂️", window: "🪟", door: "🚪",
+  table: "🍽️", plate: "🍽️", glasses: "👓", watch: "⌚", clothes: "👚", soap: "🧼", shoe: "👟", shoes: "👟",
+  couch: "🛋️", tv: "📺", towel: "🧺", pillow: "🛏️", passport: "🛂", paper: "📄", document: "📄",
+  headphones: "🎧", suitcase: "🧳", notebook: "📓", pot: "🍲", blanket: "🛌", necklace: "📿", car: "🚗",
+};
+/** Emoji used when the learner registers an object without a photo. */
+export const emojiForObject = (english: string) => OBJECT_EMOJIS[english.trim().toLowerCase()] ?? "📦";
+
 /** Offline translation for common personal objects; the learner can edit every suggestion. */
 export function translateObjectName(name: string): string | null {
   return OBJECT_TRANSLATIONS[normalize(name)] ?? null;
@@ -102,7 +114,7 @@ export function translateObjectName(name: string): string | null {
 export function createPersonalItem(name: string, english: string, image?: string): PersonalItem {
   return withRecognitionVariants({
     id: `personal-custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    en: english.trim(), pt: name.trim(), ...(image ? { image } : {}), emoji: "📦", custom: true,
+    en: english.trim(), pt: name.trim(), ...(image ? { image } : {}), emoji: emojiForObject(english), custom: true,
   });
 }
 

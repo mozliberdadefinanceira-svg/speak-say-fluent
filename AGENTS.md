@@ -30,4 +30,5 @@ use the editor.
 <!-- LOVABLE:END -->
 
 - Keep speech transcription aliases in the shared speech matcher and personal-item factory, with English aliases in `altEn` and Portuguese aliases in `alt`, so every practice path uses the same tolerance without accepting the wrong response language.
-- Auto-accept only curated short-word transcription variants; route other one-edit short answers through confirmation so tolerance does not turn unrelated short words into demonstrated mastery.
+- Score short words by plain similarity plus a shared Portuguese-speaker phonetic key (`phoneticKey`) and curated variants; never artificially downgrade short answers, so accented but correct speech is not rejected.
+- Lessons always unlock the next topic; hesitant words are scheduled as red for the optional review route instead of a blocking confirmation round.

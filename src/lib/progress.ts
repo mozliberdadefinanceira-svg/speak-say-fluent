@@ -70,3 +70,14 @@ export const PASS_RATE = 0.8;
 /** A confirmation round unlocks the next topic only with no misses, help or second tries. */
 export const confirmationPassed = (r: { correct: number; total: number; struggledIds: string[] }) =>
   r.total > 0 && r.correct === r.total && r.struggledIds.length === 0;
+
+/** Soft review: hesitant words go to the red queue without blocking the next topic. */
+export function scheduleReview(ids: string[]) {
+  if (!ids.length) return;
+  update((p) => {
+    const words = { ...p.words };
+    for (const id of ids) words[id] = { ...(words[id] ?? { correct: 0, wrong: 0, streak: 0 }), streak: 0, status: "red" };
+    return { ...p, words };
+  });
+}
+export const reviewIds = (p: Progress) => Object.entries(p.words).filter(([, s]) => s.status === "red").map(([id]) => id);

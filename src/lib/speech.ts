@@ -28,7 +28,24 @@ const RECOGNITION_VARIANTS: Record<string, string[]> = {
   phone: ["fone", "foun"], water: ["woter", "uóter", "uóder", "wader"],
   telemovel: ["tele móvel", "telemovel"], celular: ["celula", "selular"],
   agua: ["água", "agua", "águah"],
+  cup: ["cupi", "copi", "cap", "kup"], hi: ["rai", "hai", "rái", "high"], yes: ["iés", "ies", "yeah"],
+  no: ["nou", "know"], bus: ["bas", "bâs", "buss"], tea: ["ti", "tee"], milk: ["miuk", "milki"],
+  rice: ["raice", "rais"], bag: ["bégui", "beg"], book: ["buk", "buqui"], car: ["car", "kar", "cár"],
+  dog: ["dogui", "dóg"], cat: ["két", "kat", "quet"], sit: ["siti"], help: ["rélpi", "help me"],
+  hot: ["hóti", "hóte"], bye: ["bai", "by", "buy"], name: ["neime", "neim"], home: ["roume", "houm"],
 };
+
+/** Portuguese-speaker phonetic key: c/k/q, ç/ss/s, ph/f, doubled letters and weak final vowels. */
+export function phoneticKey(text: string): string {
+  return normalize(text, { ignoreArticles: true }).split(" ").map((w) => {
+    let k = w.replace(/ph/g, "f").replace(/qu(?=[ei])/g, "k").replace(/q/g, "k")
+      .replace(/c(?=[ei])/g, "s").replace(/ck/g, "k").replace(/c/g, "k").replace(/z(?=$)/g, "s")
+      .replace(/([a-z])\1+/g, "$1");
+    // Epenthetic final vowel: "bedi" -> "bed", "cupi" -> "cup" (needs a consonant before it).
+    if (k.length >= 3) k = k.replace(/([bcdfgkptv])[iue]$/, "$1");
+    return k;
+  }).join(" ");
+}
 
 export function recognitionAlternatives(text: string): string[] {
   return RECOGNITION_VARIANTS[normalize(text, { ignoreArticles: true })] ?? [];
@@ -49,7 +66,7 @@ export function isMatch(heard: string[], accepted: string[], opts: { teaching?: 
     return accepted.some((a) => {
       const na = normalize(a, { ignoreArticles: true });
       if (!na) return false;
-      if (exactAnswer(nh, na)) return true;
+      if (exactAnswer(nh, na) || phoneticKey(nh) === phoneticKey(na)) return true;
       return 1 - lev(nh, na) / Math.max(nh.length, na.length) >= threshold;
     });
   });
@@ -67,11 +84,8 @@ export function matchKind(heard: string[], accepted: string[]): MatchKind {
     for (const a of accepted) {
       const na = normalize(a, { ignoreArticles: true });
       if (!na) continue;
-      if (exactAnswer(nh, na)) return "exact";
-      const score = similarity(nh, na);
-      // One uncertain edit on a short word merits confirmation, not automatic mastery.
-      const short = !nh.includes(" ") && !na.includes(" ") && na.length >= 2 && na.length <= 5;
-      best = Math.max(best, short && lev(nh, na) === 1 ? 0.6 : score);
+      if (exactAnswer(nh, na) || phoneticKey(nh) === phoneticKey(na)) return "exact";
+      best = Math.max(best, similarity(nh, na));
     }
   }
   if (best >= 0.92) return "exact";

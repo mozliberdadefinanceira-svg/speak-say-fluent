@@ -18,3 +18,4 @@
 - [x] Testar regras e fluxos novos no navegador e guardar as alterações.
 - [x] Corrigir artigos e transcrições próximas de palavras curtas, com alternativas pessoais separadas por idioma.
 - [x] Validar reconhecimento no aquecimento e nas lições com voz simulada e executar todos os 67 testes.
+- [x] Tolerância fonética, jogos com curva fácil e revanche, botão Limpar erros, foto opcional, fim de lição suave.

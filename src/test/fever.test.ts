@@ -14,3 +14,12 @@ describe("fever rush", () => {
     expect(isFever(10)).toBe(true);
   });
 });
+
+import { feverCardSeconds } from "@/lib/fever";
+describe("fever difficulty curve", () => {
+  it("gives 8 seconds on the first 5 cards, then 5", () => {
+    expect(feverCardSeconds(0)).toBe(8);
+    expect(feverCardSeconds(4)).toBe(8);
+    expect(feverCardSeconds(5)).toBe(5);
+  });
+});

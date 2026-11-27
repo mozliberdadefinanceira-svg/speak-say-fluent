@@ -20,6 +20,17 @@ describe("short spoken answers", () => {
     expect(isMatch([heard], [answer])).toBe(true);
   });
 
+  it.each([["bedi", "bed"], ["cupi", "cup"], ["kup", "cup"], ["kat", "cat"], ["sinema", "cinema"], ["coffe", "coffee"]])(
+    "accepts the Portuguese-accented %s for %s", (heard, answer) => {
+      expect(matchKind([heard], [answer])).toBe("exact");
+      expect(isMatch([heard], [answer])).toBe(true);
+    },
+  );
+
+  it("does not downgrade a one-edit short answer below confirmation", () => {
+    expect(matchKind(["hellon"], ["hello"])).toBe("close");
+  });
+
   it("asks for confirmation for unlisted one-edit short answers", () => {
     expect(matchKind(["ke"], ["key"])).toBe("close");
     expect(matchKind(["cat"], ["car"])).toBe("close");

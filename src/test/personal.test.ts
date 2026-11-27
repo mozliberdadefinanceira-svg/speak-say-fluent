@@ -31,6 +31,13 @@ describe("personal objects", () => {
     expect(matchKind(["a bad"], enAnswers(item))).toBe("exact");
   });
 
+  it("uses a matching emoji when an object is saved without a photo", () => {
+    const item = createPersonalItem("Mochila", "Backpack");
+    expect(item.image).toBeUndefined();
+    expect(item.emoji).toBe("🎒");
+    expect(createPersonalItem("Coisa", "Gadget").emoji).toBe("📦");
+  });
+
   it("upgrades objects previously saved without alternatives", async () => {
     localStorage.setItem("nanolingo:personal:v1", JSON.stringify([{ id: "old-key", pt: "Chave", en: "Key" }]));
     vi.resetModules();
