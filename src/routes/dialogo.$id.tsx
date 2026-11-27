@@ -1,0 +1,148 @@
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { CheckCircle2, Keyboard, Lightbulb, Mic, Volume2, X } from "lucide-react";
+import { Shell } from "@/components/Shell";
+import { scenarioById, judgeTurn, dialogXp, type Reply } from "@/lib/dialogs";
+import { finishDialog } from "@/lib/progress";
+import { listen, recognitionSupported, speak, tone } from "@/lib/speech";
+import { pronunciationGuide } from "@/lib/pronunciation";
+
+export const Route = createFileRoute("/dialogo/$id")({
+  loader: ({ params }) => { const s = scenarioById(params.id); if (!s) throw notFound(); return { title: s.title }; },
+  head: ({ loaderData }) => ({ meta: [
+    { title: `${loaderData?.title ?? "Diálogo"} — Modo Diálogo NanoLingo` },
+    { name: "description", content: "Conversa guiada por voz em inglês americano." },
+    { property: "og:title", content: `${loaderData?.title ?? "Diálogo"} — NanoLingo` },
+    { property: "og:description", content: "Ouve, responde ao microfone e ganha XP." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }),
+  component: Dialog,
+});
+
+type Line = { who: "them" | "me"; en: string; pt?: string };
+type Feedback = { kind: "ok" | "close" | "wrong"; heard: string; reply?: Reply } | null;
+
+function Dialog() {
+  const { id } = Route.useParams();
+  const s = scenarioById(id)!;
+  const [i, setI] = useState(0);
+  const [log, setLog] = useState<Line[]>([]);
+  const [results, setResults] = useState<{ helped: boolean }[]>([]);
+  const [help, setHelp] = useState(false);
+  const [fb, setFb] = useState<Feedback>(null);
+  const [typing, setTyping] = useState(false);
+  const [text, setText] = useState("");
+  const [listening, setListening] = useState(false);
+  const [mic, setMic] = useState(false);
+  const [xp, setXp] = useState<number | null>(null);
+  const bottom = useRef<HTMLDivElement>(null);
+  const turn = s.turns[i];
+
+  useEffect(() => { setMic(recognitionSupported()); }, []);
+  useEffect(() => {
+    if (!turn) return;
+    setLog((l) => [...l, { who: "them", en: turn.partner, pt: turn.partnerPt }]);
+    speak(turn.partner);
+  }, [i]);
+  useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [log, fb, help]);
+
+  function accept(reply: Reply, heard: string) {
+    tone(true);
+    setLog((l) => [...l, { who: "me", en: heard || reply.en, pt: reply.pt }]);
+    const next = [...results, { helped: help }];
+    setResults(next); setFb(null); setHelp(false); setText("");
+    if (i + 1 >= s.turns.length) { const gained = dialogXp(next); finishDialog(s.id, gained); setXp(gained); }
+    else setTimeout(() => setI(i + 1), 500);
+  }
+  function check(heard: string[]) {
+    if (!turn) return;
+    const r = judgeTurn(heard, turn);
+    const said = heard[0] ?? "";
+    if (r.kind === "exact" && r.reply) return accept(r.reply, said);
+    tone(false);
+    setFb({ kind: r.kind === "close" ? "close" : "wrong", heard: said, ...(r.reply ? { reply: r.reply } : {}) });
+    if (r.kind === "wrong") setHelp(true);
+  }
+  async function talk() {
+    setListening(true);
+    const heard = await listen("en-US").promise;
+    setListening(false);
+    check(heard);
+  }
+
+  if (xp !== null) return (
+    <Shell nav={false}>
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+        <span className="text-6xl">{s.emoji}</span>
+        <CheckCircle2 className="h-16 w-16 text-success" />
+        <h2 className="font-display text-3xl font-bold">Conversa concluída!</h2>
+        <p className="text-muted-foreground">{results.filter((r) => !r.helped).length} de {results.length} falas sem ajuda</p>
+        <p className="font-display text-2xl font-bold text-primary">+{xp} XP</p>
+        <Link to="/dialogos" className="w-full max-w-sm rounded-2xl bg-primary py-4 font-bold text-primary-foreground">Outro diálogo</Link>
+        <Link to="/" className="font-semibold text-muted-foreground">Voltar ao início</Link>
+      </div>
+    </Shell>
+  );
+
+  return (
+    <Shell nav={false}>
+      <div className="mb-4 flex items-center gap-3">
+        <Link to="/dialogos" aria-label="Sair"><X /></Link>
+        <h1 className="flex-1 font-display text-lg font-bold">{s.emoji} {s.title}</h1>
+        <span className="text-sm font-semibold text-muted-foreground">{i + 1}/{s.turns.length}</span>
+      </div>
+      <div className="flex flex-1 flex-col gap-3 pb-4">
+        {log.map((l, k) => (
+          <div key={k} className={`max-w-[85%] rounded-3xl p-4 ${l.who === "them" ? "self-start bg-card border border-border" : "self-end bg-primary text-primary-foreground"}`}>
+            <div className="flex items-start gap-2">
+              <p className="flex-1 font-display text-lg font-bold">{l.en}</p>
+              {l.who === "them" && <button aria-label="Ouvir" onClick={() => speak(l.en)}><Volume2 className="h-5 w-5 text-primary" /></button>}
+            </div>
+            {l.pt && <p className={`text-sm ${l.who === "them" ? "text-muted-foreground" : "opacity-80"}`}>{l.pt}</p>}
+          </div>
+        ))}
+        {fb && (
+          <div role="status" className={`rounded-2xl p-3 text-sm ${fb.kind === "close" ? "bg-warning/15" : "bg-destructive/10"}`}>
+            {fb.heard && <p>Ouvi: <b>“{fb.heard}”</b></p>}
+            {fb.kind === "close" && fb.reply ? (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <span>Quiseste dizer <b>{fb.reply.en}</b>?</span>
+                <button className="rounded-xl bg-primary px-3 py-1 font-bold text-primary-foreground" onClick={() => accept(fb.reply!, fb.reply!.en)}>Sim</button>
+                <button className="rounded-xl bg-card px-3 py-1 font-bold" onClick={() => setFb(null)}>Não, repetir</button>
+              </div>
+            ) : <p>Quase! Não percebi — tenta uma das sugestões abaixo.</p>}
+          </div>
+        )}
+        {help && turn && (
+          <div className="rounded-3xl border-2 border-primary/30 bg-card p-3">
+            <p className="mb-2 text-sm font-bold text-primary">💡 Podes responder assim:</p>
+            {turn.replies.map((r) => (
+              <button key={r.en} onClick={() => speak(r.en, { slow: true })} className="mb-2 block w-full rounded-2xl bg-muted p-3 text-left">
+                <b className="block">{r.en}</b>
+                <span className="block text-xs text-muted-foreground">{pronunciationGuide(r.en)}</span>
+                <span className="block text-sm">{r.pt}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div ref={bottom} />
+      </div>
+      <div className="sticky bottom-0 bg-background pb-4 pt-2">
+        <p className="mb-2 text-center text-sm font-bold text-primary">🇺🇸 Responde em inglês</p>
+        {typing || !mic ? (
+          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) check([text]); }}>
+            <input aria-label="Resposta" value={text} onChange={(e) => setText(e.target.value)} className="flex-1 rounded-2xl border border-border bg-card px-4 py-3" placeholder="Escreve em inglês…" />
+            <button className="rounded-2xl bg-primary px-5 font-bold text-primary-foreground">OK</button>
+          </form>
+        ) : (
+          <button onClick={talk} disabled={listening} className={`mx-auto grid h-20 w-20 place-items-center rounded-full bg-primary text-primary-foreground ${listening ? "animate-pulse" : ""}`} aria-label="Falar"><Mic className="h-9 w-9" /></button>
+        )}
+        <div className="mt-3 flex justify-center gap-4 text-sm font-semibold text-muted-foreground">
+          {!help && <button onClick={() => setHelp(true)} className="flex items-center gap-1"><Lightbulb className="h-4 w-4" /> Sugestões</button>}
+          {mic && <button onClick={() => setTyping(!typing)} className="flex items-center gap-1"><Keyboard className="h-4 w-4" /> {typing ? "Usar voz" : "Teclado"}</button>}
+        </div>
+      </div>
+    </Shell>
+  );
+}

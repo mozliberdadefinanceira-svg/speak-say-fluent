@@ -78,6 +78,12 @@ function Home() {
         </Link>
       )}
 
+      <Link to="/dialogos" className="mb-8 flex items-center gap-3 rounded-3xl border-2 border-primary/30 bg-card p-4">
+        <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary/10 text-2xl">💬</span>
+        <span className="flex-1"><b className="block font-display text-lg">Modo Diálogo</b><span className="text-sm text-muted-foreground">Conversas reais: café, hotel, aeroporto, rua · {(p.dialogs ?? []).length}/4 feitas</span></span>
+        <Play className="h-5 w-5 text-primary" />
+      </Link>
+
       <div className="mb-5">
         <h2 className="font-display text-2xl font-bold">A tua trilha completa</h2>
         <p className="text-sm text-muted-foreground">10 etapas · 60 temas · 360 expressões úteis. Abre qualquer etapa para ver o que vais aprender.</p>

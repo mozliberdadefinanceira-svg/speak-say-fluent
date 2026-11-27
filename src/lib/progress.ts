@@ -9,6 +9,7 @@ export type Progress = {
   matchHigh?: number;
   focus?: string[];
   checkpoints?: string[];
+  dialogs?: string[];
 };
 
 const KEY = "nanolingo:v1";
@@ -102,3 +103,7 @@ export const markCheckpoint = (n: number, part: Checkpoint) =>
   update((p) => ({ ...p, xp: p.xp + 30, checkpoints: toggleId((p.checkpoints ?? []).filter((c) => c !== `${n}-${part}`), `${n}-${part}`) }));
 
 export const readProgress = () => read();
+
+/** Finishing a roleplay scenario awards its XP and records it as completed once. */
+export const finishDialog = (id: string, xp: number) =>
+  update((p) => ({ ...p, xp: p.xp + xp, dialogs: toggleId((p.dialogs ?? []).filter((d) => d !== id), id) }));

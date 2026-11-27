@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Home, Gamepad2, Package, Settings } from "lucide-react";
+import { Home, MessageCircle, Gamepad2, Package, Settings } from "lucide-react";
 import type { ReactNode } from "react";
 
 export function Shell({ children, nav = true }: { children: ReactNode; nav?: boolean }) {
@@ -10,6 +10,7 @@ export function Shell({ children, nav = true }: { children: ReactNode; nav?: boo
       {nav && (
         <nav className="fixed inset-x-0 bottom-0 mx-auto flex max-w-md justify-around border-t border-border bg-card/95 py-3 backdrop-blur">
           <Link to="/" className={item} activeOptions={{ exact: true }}><Home className="h-6 w-6" />Início</Link>
+          <Link to="/dialogos" className={item}><MessageCircle className="h-6 w-6" />Diálogos</Link>
           <Link to="/jogos" className={item}><Gamepad2 className="h-6 w-6" />Jogos</Link>
           <Link to="/coisas" className={item}><Package className="h-6 w-6" />Minhas Coisas</Link>
           <Link to="/definicoes" className={item}><Settings className="h-6 w-6" />Definições</Link>
