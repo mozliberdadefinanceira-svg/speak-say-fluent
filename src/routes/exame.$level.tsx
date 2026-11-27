@@ -3,8 +3,10 @@ import { useState } from "react";
 import { X, Timer } from "lucide-react";
 import { Shell } from "@/components/Shell";
 import { Session, drillSteps, step, type Step } from "@/components/Session";
-import { LEVELS, levelWords, shuffle, wordById, T, gradeName } from "@/lib/content";
-import { update, useProgress, levelUnlocked, statusOf, PASS_RATE } from "@/lib/progress";
+import { LEVELS, levelWords, shuffle, T, gradeName } from "@/lib/content";
+import { update, useProgress, levelUnlocked, statusOf, PASS_RATE, checkpointDone } from "@/lib/progress";
+import { focusWords, injectFocus, resolveWord } from "@/lib/focus";
+import type { Word } from "@/lib/content";
 
 export const Route = createFileRoute("/exame/$level")({
   head: ({ params }) => ({ meta: [
@@ -32,7 +34,10 @@ function Exam() {
   const weak = words.filter((w) => statusOf(p, w.id) !== "green");
 
   const startExam = () => {
-    setSteps(shuffle(words).slice(0, 12).map((w) => step(Math.random() > 0.5 ? "listen" : "inverted", w)));
+    // Cumulative: mostly this class, plus earlier classes and pinned difficult words.
+    const earlier = LEVELS.filter((l) => l.n < n).flatMap((l) => levelWords(l.n));
+    const base = [...shuffle(words).slice(0, earlier.length ? 9 : 12), ...shuffle(earlier).slice(0, 3)];
+    setSteps(shuffle(injectFocus(base, focusWords(p), 3)).map((w) => step(Math.random() > 0.5 ? "listen" : "inverted", w)));
     setPhase("exam");
   };
 
@@ -47,7 +52,7 @@ function Exam() {
 
       {phase === "intro" && (
         <Center emoji="🏆" title="Exame final">
-          {!allTopicsDone ? <p>Conclui e confirma o domínio de todos os temas da {gradeName(n, p.locale)} primeiro.</p> : weak.length ? (
+          {!allTopicsDone || !checkpointDone(p, n, "final") ? <p>Conclui os temas e a avaliação final da {gradeName(n, p.locale)} primeiro.</p> : weak.length ? (
             <>
               <p>Antes do exame, uma limpeza rápida: {weak.length} expressão(ões) ainda não estão 🟢 dominadas.</p>
               <Btn onClick={() => { setSteps(drillSteps(weak)); setPhase("cleanup"); }}>Começar limpeza</Btn>
@@ -86,8 +91,8 @@ function Exam() {
       {phase === "failed" && (
         <Center emoji="💪" title={`${T[p.locale].fail} — e está tudo bem!`}>
           <p>Fizeste {Math.round(score * 100)}%. Cada erro é um passo. Vamos treinar só estas e tentar de novo:</p>
-          <p className="font-semibold">{errors.map((id) => wordById(id).en).join(" · ")}</p>
-          <Btn onClick={() => { setSteps(drillSteps(errors.map(wordById))); setPhase("recovery"); }}>Treino de recuperação</Btn>
+          <p className="font-semibold">{errors.map((id) => resolveWord(id)?.en ?? id).join(" · ")}</p>
+          <Btn onClick={() => { setSteps(drillSteps(errors.map(resolveWord).filter((w): w is Word => !!w))); setPhase("recovery"); }}>Treino de recuperação</Btn>
         </Center>
       )}
     </Shell>

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, Volume2, Snail, HelpCircle, Check, X, Keyboard, ArrowRight } from "lucide-react";
+import { Mic, Volume2, Snail, HelpCircle, Check, X, Keyboard, ArrowRight, Star } from "lucide-react";
 import { type Word, ptOf, ptAnswers, enAnswers, helpOptions, shuffle, ALL_WORDS } from "@/lib/content";
 import { speak, listen, matchKind, recognitionSupported, speechLang, tone } from "@/lib/speech";
-import { useProgress, recordAnswer, statusOf } from "@/lib/progress";
+import { useProgress, recordAnswer, statusOf, isFocused, toggleFocus } from "@/lib/progress";
 import { PronunciationGuide } from "@/components/PronunciationGuide";
 import { WordVisual } from "@/components/WordVisual";
 
@@ -201,6 +201,11 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, onFi
         <div className="h-3 flex-1 overflow-hidden rounded-full bg-muted">
           <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(i / queue.length) * 100}%` }} />
         </div>
+        <button type="button" onClick={() => toggleFocus(s.word.id)} aria-pressed={isFocused(p, s.word.id)}
+          aria-label={isFocused(p, s.word.id) ? `Desmarcar ${s.word.en} como difícil` : `Marcar ${s.word.en} como difícil`}
+          className={`grid h-8 w-8 place-items-center rounded-full transition ${isFocused(p, s.word.id) ? "bg-accent/20 text-accent" : "text-muted-foreground/60 hover:text-muted-foreground"}`}>
+          <Star className="h-4 w-4" fill={isFocused(p, s.word.id) ? "currentColor" : "none"} />
+        </button>
         {timer ? <span className={`w-10 text-right font-display text-lg font-bold ${left <= 3 ? "text-destructive" : ""}`}>{left}s</span> : null}
       </div>
 

@@ -4,7 +4,8 @@ import { ChevronDown, Flame, Lock, Play, RotateCcw, Trophy, Volume2, X } from "l
 import { Shell, Dot } from "@/components/Shell";
 import { WordVisual } from "@/components/WordVisual";
 import { LEVELS, levelWords, ptOf, gradeName, topicLabel } from "@/lib/content";
-import { useProgress, levelUnlocked, topicUnlocked, levelMastery, statusOf } from "@/lib/progress";
+import { useProgress, levelUnlocked, topicUnlocked, levelMastery, statusOf, checkpointTopics, checkpointUnlocked, checkpointDone, type Checkpoint } from "@/lib/progress";
+import { ClipboardCheck } from "lucide-react";
 import { dailyPersonalItems, dismissWarmup, getPersonalItems, warmupDue } from "@/lib/personal";
 import { pronunciationGuide } from "@/lib/pronunciation";
 import { speak } from "@/lib/speech";
@@ -114,7 +115,12 @@ function Home() {
                       {tOpen ? <span className="flex max-w-12 flex-wrap justify-end gap-0.5 text-xs">{t.words.map((word) => <Dot key={word.id} s={statusOf(p, word.id)} />)}</span> : <Lock className="h-4 w-4 shrink-0 text-muted-foreground" />}
                     </div>
                   );
-                  return tOpen ? <Link key={t.id} to="/licao/$id" params={{ id: t.id }}>{inner}</Link> : <div key={t.id}>{inner}</div>;
+                  const mid = checkpointTopics(l.n, "meio").length - 1;
+                  const tile = tOpen ? <Link key={t.id} to="/licao/$id" params={{ id: t.id }}>{inner}</Link> : <div key={t.id}>{inner}</div>;
+                  const idx = l.topics.indexOf(t);
+                  if (idx === mid) return [tile, <CheckpointTile key={`${l.n}-meio`} n={l.n} part="meio" />];
+                  if (idx === l.topics.length - 1) return [tile, <CheckpointTile key={`${l.n}-final`} n={l.n} part="final" />];
+                  return tile;
                 })}
                 {open ? (
                   <Link to="/exame/$level" params={{ level: String(l.n) }} className={`flex items-center gap-3 rounded-2xl border-2 border-dashed p-4 font-bold ${p.examsPassed.includes(l.n) ? "border-success text-success" : "border-primary text-primary"}`}>
@@ -158,4 +164,20 @@ function WarmupCard({ onDismiss }: { onDismiss: () => void }) {
       </div>
     </div>
   );
+}
+
+function CheckpointTile({ n, part }: { n: number; part: Checkpoint }) {
+  const p = useProgress();
+  const open = checkpointUnlocked(p, n, part);
+  const done = checkpointDone(p, n, part);
+  const title = part === "meio" ? "Avaliação intermédia" : "Avaliação final da classe";
+  const sub = done ? "Feita ✓ · podes repetir quando quiseres" : open ? (part === "meio" ? "Prática com tudo até aqui" : "Consolida a classe antes do exame") : "Abre quando concluíres os temas acima";
+  const inner = (
+    <div className={`flex items-center gap-3 rounded-2xl border-2 p-3 ${done ? "border-success/50 bg-success/5" : open ? "border-accent/60 bg-accent/10" : "border-transparent bg-muted/60"}`}>
+      <ClipboardCheck className={`h-6 w-6 ${done ? "text-success" : open ? "text-accent" : "text-muted-foreground"}`} />
+      <div className="flex-1"><p className="font-bold">{title}</p><p className="text-xs text-muted-foreground">{sub}</p></div>
+      {!open && <Lock className="h-4 w-4 text-muted-foreground" />}
+    </div>
+  );
+  return open ? <Link to="/avaliacao/$level/$part" params={{ level: String(n), part }}>{inner}</Link> : inner;
 }

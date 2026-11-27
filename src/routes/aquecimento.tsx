@@ -3,6 +3,8 @@ import { useState } from "react";
 import { CheckCircle2, Flame, X } from "lucide-react";
 import { Shell } from "@/components/Shell";
 import { Session, lessonSteps } from "@/components/Session";
+import { focusWords, injectFocus } from "@/lib/focus";
+import { readProgress as read } from "@/lib/progress";
 import { dailyPersonalItems, finishWarmup, getPersonalItems } from "@/lib/personal";
 
 export const Route = createFileRoute("/aquecimento")({
@@ -18,7 +20,7 @@ export const Route = createFileRoute("/aquecimento")({
 });
 
 function Warmup() {
-  const [steps] = useState(() => lessonSteps(dailyPersonalItems(getPersonalItems())));
+  const [steps] = useState(() => lessonSteps(injectFocus(dailyPersonalItems(getPersonalItems()), focusWords(read()), 2)));
   const [done, setDone] = useState(false);
   return (
     <Shell nav={false}>

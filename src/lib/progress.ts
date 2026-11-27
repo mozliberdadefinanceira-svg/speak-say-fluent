@@ -7,6 +7,8 @@ export type Progress = {
   words: Record<string, WordStat>; topicsDone: string[]; examsPassed: number[];
   feverHigh?: number;
   matchHigh?: number;
+  focus?: string[];
+  checkpoints?: string[];
 };
 
 const KEY = "nanolingo:v1";
@@ -81,3 +83,22 @@ export function scheduleReview(ids: string[]) {
   });
 }
 export const reviewIds = (p: Progress) => Object.entries(p.words).filter(([, s]) => s.status === "red").map(([id]) => id);
+
+/** Pure rule: tapping the focus marker adds the id, tapping again removes it. */
+export const toggleId = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+export const isFocused = (p: Progress, id: string) => (p.focus ?? []).includes(id);
+export const toggleFocus = (id: string) => update((p) => ({ ...p, focus: toggleId(p.focus ?? [], id) }));
+
+/** Two assessments per class: "meio" opens after the first half of topics, "final" after all topics. */
+export type Checkpoint = "meio" | "final";
+export const checkpointTopics = (n: number, part: Checkpoint) => {
+  const topics = LEVELS.find((l) => l.n === n)?.topics ?? [];
+  return part === "meio" ? topics.slice(0, Math.ceil(topics.length / 2)) : topics;
+};
+export const checkpointUnlocked = (p: Progress, n: number, part: Checkpoint) =>
+  levelUnlocked(p, n) && checkpointTopics(n, part).every((t) => p.topicsDone.includes(t.id));
+export const checkpointDone = (p: Progress, n: number, part: Checkpoint) => (p.checkpoints ?? []).includes(`${n}-${part}`);
+export const markCheckpoint = (n: number, part: Checkpoint) =>
+  update((p) => ({ ...p, xp: p.xp + 30, checkpoints: toggleId((p.checkpoints ?? []).filter((c) => c !== `${n}-${part}`), `${n}-${part}`) }));
+
+export const readProgress = () => read();

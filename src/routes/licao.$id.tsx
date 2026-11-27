@@ -6,6 +6,7 @@ import { Session, lessonSteps, type SessionResult } from "@/components/Session";
 import { LEVELS, topicLabel, type Word } from "@/lib/content";
 import { scheduleReview, update, useProgress, topicUnlocked } from "@/lib/progress";
 import { getPersonalItems, selectPersonalItems } from "@/lib/personal";
+import { focusWords, injectFocus } from "@/lib/focus";
 
 const topicById = (id: string) => LEVELS.flatMap((level) => level.topics).find((topic) => topic.id === id);
 
@@ -31,13 +32,13 @@ function Lesson() {
   const nav = useNavigate();
   const topic = topicById(id);
   const [steps] = useState(() => topic
-    ? lessonSteps([...topic.words, ...selectPersonalItems(getPersonalItems(), 2)])
+    ? lessonSteps(injectFocus([...topic.words, ...selectPersonalItems(getPersonalItems(), 2)], focusWords(p), 2))
     : []);
   const [done, setDone] = useState<SessionResult | null>(null);
   if (!topic) return <Shell><p>Tema não encontrado.</p></Shell>;
   if (!topicUnlocked(p, id)) return <Shell><p>Este tema ainda está fechado.</p><Link to="/" className="text-primary underline">Voltar</Link></Shell>;
 
-  const allWords = [...topic.words, ...getPersonalItems()];
+  const allWords = [...topic.words, ...getPersonalItems(), ...focusWords(p)];
   const wordsFor = (ids: string[]) => ids.map((wordId) => allWords.find((word) => word.id === wordId)).filter((word): word is Word => !!word);
   const unlock = () => update((q) => ({ ...q, topicsDone: q.topicsDone.includes(id) ? q.topicsDone : [...q.topicsDone, id] }));
 
