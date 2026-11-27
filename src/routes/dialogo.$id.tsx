@@ -147,7 +147,7 @@ function Dialog() {
           </form>
         ) : (
           <div className="flex flex-col items-center gap-2"><button onClick={talk} className={`mx-auto grid h-20 w-20 place-items-center rounded-full bg-primary text-primary-foreground ${listening ? "animate-pulse" : ""}`} aria-label="Falar"><Mic className="h-9 w-9" /></button>
-          <VoiceLive on={voice.on} level={voice.level} interim={voice.interim} message={voice.message} /></div>
+          <VoiceLive on={voice.on} speaking={voice.speaking} interim={voice.interim} message={voice.message} onKeyboard={() => { voice.clear(); setTyping(true); }} /></div>
         )}
         <div className="mt-3 flex justify-center gap-4 text-sm font-semibold text-muted-foreground">
           {!help && <button onClick={() => setHelp(true)} className="flex items-center gap-1"><Lightbulb className="h-4 w-4" /> Sugestões</button>}

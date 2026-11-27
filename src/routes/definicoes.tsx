@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Shell } from "@/components/Shell";
+import { MicCheck } from "@/components/MicCheck";
 import { T, type Locale } from "@/lib/content";
 import { useProgress, update, DEFAULT } from "@/lib/progress";
 
@@ -36,6 +37,7 @@ function Settings() {
         <span className="text-sm text-muted-foreground">{p.mentorVoice !== false ? "Ativada" : "Silenciada"}</span>
       </button>
       <p className="mt-1 text-xs text-muted-foreground">Só afeta as falas do mascote; os áudios das lições continuam.</p>
+      <MicCheck lang="en-US" />
       <div className="mt-8 rounded-2xl bg-secondary p-4">
         <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Inglês da trilha</p>
         <p className="mt-1 font-bold">🇺🇸 Inglês americano</p>

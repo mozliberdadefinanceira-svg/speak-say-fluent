@@ -38,7 +38,7 @@ function LanguageCue({ lang }: { lang: string }) {
   );
 }
 
-export function MicButton({ lang, onResult, disabled }: { lang: string; onResult: (alts: string[]) => void; disabled?: boolean }) {
+export function MicButton({ lang, onResult, disabled, answer }: { lang: string; onResult: (alts: string[]) => void; disabled?: boolean; answer?: string | undefined }) {
   const voice = useVoiceCapture();
   const on = voice.on;
   const [typed, setTyped] = useState("");
@@ -79,7 +79,7 @@ export function MicButton({ lang, onResult, disabled }: { lang: string; onResult
         <Mic className="h-11 w-11" />
       </button>
       <span className="text-sm font-semibold text-muted-foreground">{on ? "Toca outra vez quando terminares" : "Toca no microfone e fala"}</span>
-      <VoiceLive on={on} level={voice.level} interim={voice.interim} message={voice.message} />
+      <VoiceLive on={on} speaking={voice.speaking} interim={voice.interim} message={voice.message} answer={answer} onKeyboard={() => { keyboardPreferred = true; setKb(true); }} />
       <button onClick={() => { keyboardPreferred = true; setKb(true); }} className="flex items-center gap-1 text-xs text-muted-foreground underline"><Keyboard className="h-3 w-3" />Usar teclado</button>
     </div>
   );
@@ -362,6 +362,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
               disabled={!!help && picked !== (wantsPt ? pt : s.word.en)}
               lang={speechLang(wantsPt ? "pt" : "en", loc)}
               onResult={onHeard}
+              answer={s.type === "sayEn" ? s.word.en : undefined}
             />
             {allowHelp && (s.type === "listen" || s.type === "inverted") && !help && (
               <button onClick={openHelp}

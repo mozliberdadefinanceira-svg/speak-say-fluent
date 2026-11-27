@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { combineAlternatives, isMatch, matchKind, normalize, phoneticKey } from "@/lib/speech";
 
 describe("short spoken answers", () => {
@@ -68,4 +68,15 @@ describe("continuous listening alternatives", () => {
     expect(combineAlternatives([["good morning", "good mourning"], ["my name is Ana"]])).toContain("good mourning my name is Ana");
   });
   it("returns nothing when nothing was heard", () => { expect(combineAlternatives([])).toEqual([]); });
+});
+
+describe("listening without internet", () => {
+  it("reports offline instead of pretending it heard nothing", async () => {
+    const { listen } = await import("@/lib/speech");
+    const spy = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    let err = "";
+    expect(await listen("en-US", { onError: (e) => { err = e; } }).promise).toEqual([]);
+    expect(err).toBe("offline");
+    spy.mockRestore();
+  });
 });

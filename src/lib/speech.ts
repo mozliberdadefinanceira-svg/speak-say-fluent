@@ -211,8 +211,8 @@ export const recognitionSupported = () =>
 export const speechLang = (target: "en" | "pt", loc: Locale) =>
   target === "en" ? "en-US" : loc === "br" ? "pt-BR" : "pt-PT";
 
-export type ListenError = "no-speech" | "not-allowed" | "audio-capture" | "network" | "other";
-export type ListenOpts = { onInterim?: (text: string) => void; onAudioStart?: () => void; onError?: (e: ListenError) => void; silenceMs?: number; maxMs?: number };
+export type ListenError = "no-speech" | "not-allowed" | "audio-capture" | "network" | "offline" | "language" | "other";
+export type ListenOpts = { onInterim?: (text: string) => void; onSpeech?: (speaking: boolean) => void; onError?: (e: ListenError) => void; silenceMs?: number; maxMs?: number };
 
 /** Joins each final segment's k-th alternative into whole-utterance alternatives. */
 export function combineAlternatives(segments: string[][]): string[] {
@@ -222,12 +222,28 @@ export function combineAlternatives(segments: string[][]): string[] {
   return [...new Set(out.filter(Boolean))];
 }
 
-/** Continuous listening that waits for a pause (silenceMs) after the learner speaks, instead of cutting mid-sentence. */
+/** Phones and tablets: continuous recognition is unreliable on mobile WebKit/Chrome, so use one sentence per session there. */
+export const isMobileDevice = () => typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+
+const ERROR_MAP: Record<string, ListenError> = {
+  "no-speech": "no-speech", "not-allowed": "not-allowed", "service-not-allowed": "not-allowed",
+  "audio-capture": "audio-capture", network: "network", "language-not-supported": "language",
+};
+
+/**
+ * Speech recognition with exclusive mic access (no parallel getUserMedia).
+ * Desktop: continuous with a pause timeout. Mobile: single sentence, which those engines handle reliably.
+ */
 export function listen(lang: string, opts: ListenOpts = {}): { promise: Promise<string[]>; stop: () => void } {
   const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    opts.onError?.("offline");
+    return { promise: Promise.resolve([]), stop: () => {} };
+  }
   const rec = new SR();
+  const mobile = isMobileDevice();
   rec.lang = lang;
-  rec.continuous = true;
+  rec.continuous = !mobile;
   rec.interimResults = true;
   rec.maxAlternatives = 5;
   const silenceMs = opts.silenceMs ?? 1800, maxMs = opts.maxMs ?? 15000;
@@ -239,24 +255,23 @@ export function listen(lang: string, opts: ListenOpts = {}): { promise: Promise<
   const promise = new Promise<string[]>((resolve) => {
     let done = false;
     const finish = () => {
-      if (done) return; done = true; clearTimeout(silence); clearTimeout(cap);
-      const segs = interim.length ? [...finals, interim] : finals;
-      resolve(combineAlternatives(segs));
+      if (done) return; done = true; clearTimeout(silence); clearTimeout(cap); opts.onSpeech?.(false);
+      resolve(combineAlternatives(interim.length ? [...finals, interim] : finals));
     };
-    rec.onaudiostart = () => opts.onAudioStart?.();
+    rec.onspeechstart = () => opts.onSpeech?.(true);
+    rec.onsoundstart = () => opts.onSpeech?.(true);
+    rec.onspeechend = () => opts.onSpeech?.(false);
     rec.onresult = (e: any) => {
       finals = []; interim = [];
       for (let i = 0; i < e.results.length; i++) {
         const r = e.results[i]; const alts = Array.from(r as ArrayLike<{ transcript: string }>).map((x) => x.transcript.trim());
         if (r.isFinal) finals.push(alts); else interim = alts;
       }
+      opts.onSpeech?.(true);
       opts.onInterim?.([...finals.map((f) => f[0] ?? ""), interim[0] ?? ""].join(" ").trim());
-      clearTimeout(silence); silence = setTimeout(stop, silenceMs);
+      if (!mobile) { clearTimeout(silence); silence = setTimeout(stop, silenceMs); }
     };
-    rec.onerror = (e: any) => {
-      const map: Record<string, ListenError> = { "no-speech": "no-speech", "not-allowed": "not-allowed", "service-not-allowed": "not-allowed", "audio-capture": "audio-capture", network: "network" };
-      if (e?.error !== "aborted") opts.onError?.(map[e?.error as string] ?? "other");
-    };
+    rec.onerror = (e: any) => { if (e?.error !== "aborted") opts.onError?.(ERROR_MAP[e?.error as string] ?? "other"); };
     rec.onend = finish;
   });
   try { rec.start(); } catch { opts.onError?.("other"); stop(); }
@@ -264,11 +279,13 @@ export function listen(lang: string, opts: ListenOpts = {}): { promise: Promise<
 }
 
 export const LISTEN_MESSAGES: Record<ListenError, string> = {
-  "no-speech": "Não ouvi nada. Aproxima o telemóvel da boca e fala um pouco mais alto.",
-  "not-allowed": "O microfone está bloqueado. Permite o acesso ao microfone no navegador e tenta de novo.",
-  "audio-capture": "Não encontrei o microfone. Verifica se outra app o está a usar e tenta de novo.",
-  network: "O reconhecimento de voz precisa de internet neste aparelho. Podes usar o teclado.",
-  other: "Algo correu mal com o microfone. Toca para tentar outra vez.",
+  "no-speech": "Não ouvi nada. Toca no microfone, espera o sinal e fala logo a seguir. Se continuar, verifica a permissão do microfone no cadeado 🔒 do navegador.",
+  "not-allowed": "O microfone está bloqueado. Toca no cadeado 🔒 junto ao endereço, ativa o Microfone e tenta de novo.",
+  "audio-capture": "Não encontrei o microfone. Fecha outras apps que o estejam a usar (chamadas, gravador) e tenta de novo.",
+  network: "A voz precisa de internet ou dados móveis neste aparelho. Podes responder pelo teclado.",
+  offline: "Estás sem internet. O reconhecimento de voz precisa de dados móveis ou Wi-Fi — responde pelo teclado para continuar.",
+  language: "Este aparelho não reconhece este idioma por voz. Responde pelo teclado.",
+  other: "Algo correu mal com o microfone. Toca para tentar outra vez ou usa o teclado.",
 };
 
 let ctx: AudioContext | null = null;

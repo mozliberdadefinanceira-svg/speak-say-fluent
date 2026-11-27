@@ -171,3 +171,6 @@ body { font-family: var(--font-sans); }
 @keyframes mentor-breathe { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.015); } }
 @keyframes mentor-jump { 0%,100% { transform: translateY(0); } 35% { transform: translateY(-18px) rotate(-4deg); } 65% { transform: translateY(0) scale(1.03,.97); } }
 @media (prefers-reduced-motion: reduce) { .mentor-breathe, .mentor-celebrate { animation: none; } }
+
+@keyframes voice-bar { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+@utility voice-bar { animation: voice-bar 0.7s ease-in-out infinite; }
