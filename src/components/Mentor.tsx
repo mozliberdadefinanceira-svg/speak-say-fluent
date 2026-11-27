@@ -25,7 +25,7 @@ export function Mentor({ welcome = false, message, celebrating = false, crop = "
   const hello: MentorLine = mentorLine("welcome", seed);
   const book = mentorLine("book", seed);
   const voice = mentorVoiceOn(p);
-  useEffect(() => { if (say && voice) { const t = setTimeout(() => speak(say), 400); return () => clearTimeout(t); } }, [say, voice]);
+  useEffect(() => { if (say && voice) { const t = setTimeout(() => speak(say), 400); return () => clearTimeout(t); } return undefined; }, [say, voice]);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"words" | "notes" | "rules">("words");
   const [query, setQuery] = useState("");
