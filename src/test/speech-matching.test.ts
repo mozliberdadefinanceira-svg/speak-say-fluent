@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isMatch, matchKind, normalize } from "@/lib/speech";
+import { isMatch, matchKind, normalize, phoneticKey } from "@/lib/speech";
 
 describe("short spoken answers", () => {
   it.each([
@@ -48,5 +48,16 @@ describe("short spoken answers", () => {
     expect(normalize("A Água!", { ignoreArticles: true })).toBe("agua");
     expect(normalize("a", { ignoreArticles: true })).toBe("a");
     expect(matchKind([""], ["bed"])).toBe("wrong");
+  });
+});
+describe("cedilla", () => {
+  it.each([["abrasso", "abraço"], ["corassao", "coração"], ["masa", "maçã"]])(
+    "treats ç as s: %s matches %s", (heard, answer) => {
+      expect(phoneticKey(heard)).toBe(phoneticKey(answer));
+      expect(matchKind([heard], [answer])).toBe("exact");
+    },
+  );
+  it("still rejects unrelated words", () => {
+    expect(matchKind(["cabeça"], ["coração"])).not.toBe("exact");
   });
 });

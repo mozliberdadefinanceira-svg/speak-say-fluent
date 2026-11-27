@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Volume2 } from "lucide-react";
 import { Shell } from "@/components/Shell";
 import { MicButton } from "@/components/Session";
-import { ALL_WORDS, SENTENCES, levelWords, helpOptions, ptOf, ptAnswers, shuffle } from "@/lib/content";
+import { ALL_WORDS, builderSentences, levelWords, helpOptions, ptOf, ptAnswers, shuffle } from "@/lib/content";
 import { isMatch, speak, speechLang, tone } from "@/lib/speech";
 import { recordAnswer, useProgress, update } from "@/lib/progress";
 import { FEVER_CARD_SECONDS, FEVER_ROUND_SECONDS, REVENGE_POINTS, feverCardSeconds, feverMultiplier, feverPoints, isFever } from "@/lib/fever";
@@ -56,16 +56,19 @@ function QuickChoice({ onExit }: { onExit: () => void }) {
   const { locale } = useProgress();
   const [round, setRound] = useState(0);
   const [pts, setPts] = useState(0);
-  const [words] = useState(() => shuffle([
-    ...shuffle(ALL_WORDS).slice(0, 6),
+  const [words] = useState(() => [
+    ...easyFirst().slice(0, 6),
     ...selectPersonalItems(getPersonalItems(), 2),
-  ]));
+  ]);
   const [fb, setFb] = useState<boolean | null>(null);
+  const [missed, setMissed] = useState<Word[]>([]);
+  const [revenge, setRevenge] = useState<"no" | "play" | "done">("no");
   const w = words[round];
   const [opts, setOpts] = useState<string[]>([]);
   useEffect(() => { if (w) { setOpts(helpOptions(w, locale)); setTimeout(() => speak(w.en), 200); } }, [round]);
-  if (!w) return <End pts={pts} total={words.length} onExit={onExit} />;
-  const go = (ok: boolean) => { tone(ok); setFb(ok); if (ok) setPts(pts + 1); setTimeout(() => { setFb(null); setRound(round + 1); }, 900); };
+  if (!w && revenge === "play") return <Revenge words={missed} onDone={(r) => { setPts(pts + r / 5); setRevenge("done"); }} />;
+  if (!w) return <End pts={pts} total={words.length + (revenge === "done" ? missed.length : 0)} onExit={onExit} revenge={revenge === "no" ? missed.length : 0} onRevenge={() => setRevenge("play")} />;
+  const go = (ok: boolean) => { tone(ok); setFb(ok); if (ok) setPts(pts + 1); else setMissed((m) => [...m, w]); setTimeout(() => { setFb(null); setRound(round + 1); }, 900); };
   return (
     <div className="flex flex-1 flex-col items-center gap-6">
       <p className="text-sm font-bold text-muted-foreground">{round + 1}/{words.length} · {pts} pts</p>
@@ -80,22 +83,27 @@ function QuickChoice({ onExit }: { onExit: () => void }) {
 }
 
 function Builder({ onExit }: { onExit: () => void }) {
-  const [list] = useState(() => shuffle(SENTENCES).slice(0, 4));
+  const [list, setList] = useState(() => builderSentences());
+  const [missed, setMissed] = useState<string[]>([]);
+  const [revenge, setRevenge] = useState<"no" | "play" | "done">("no");
+  const miss = (x: string) => setMissed((m) => (m.includes(x) ? m : [...m, x]));
   const [i, setI] = useState(0);
   const [pts, setPts] = useState(0);
   const s = list[i];
   const [pool, setPool] = useState<string[]>([]);
   const [built, setBuilt] = useState<string[]>([]);
   const [stage, setStage] = useState<"build" | "say">("build");
-  useEffect(() => { if (s) { setPool(shuffle(s.split(" "))); setBuilt([]); setStage("build"); } }, [i]);
-  if (!s) return <End pts={pts} total={list.length} onExit={onExit} />;
+  useEffect(() => { if (s) { setPool(shuffle(s.split(" "))); setBuilt([]); setStage("build"); } }, [i, list.length]);
+  if (!s) return <End pts={pts} total={list.length} onExit={onExit}
+    revenge={revenge === "no" ? missed.length : 0}
+    onRevenge={() => { setList([...list, ...missed]); setRevenge("play"); }} />;
   const check = () => {
     const ok = built.join(" ") === s; tone(ok);
-    if (ok) { setStage("say"); speak(s); } else { setPool(shuffle(s.split(" "))); setBuilt([]); }
+    if (ok) { setStage("say"); speak(s); } else { miss(s); setPool(shuffle(s.split(" "))); setBuilt([]); }
   };
   return (
     <div className="flex flex-1 flex-col gap-5">
-      <p className="text-center text-sm font-bold text-muted-foreground">{i + 1}/{list.length}</p>
+      <p className="text-center text-sm font-bold text-muted-foreground">{revenge === "play" ? "⚔️ Revanche · " : ""}{i + 1}/{list.length}</p>
       <div className="min-h-20 rounded-2xl border-2 border-dashed border-border p-3 text-lg font-semibold">{built.join(" ")}</div>
       {stage === "build" ? (
         <>
@@ -112,7 +120,7 @@ function Builder({ onExit }: { onExit: () => void }) {
           <p className="font-semibold text-success">Boa! Agora diz a frase em voz alta.</p>
           <MicButton key={i} lang="en-US" onResult={(a) => {
             const ok = isMatch(a, [s]); tone(ok);
-            if (ok) { setPts(pts + 1); update((q) => ({ ...q, xp: q.xp + 15 })); }
+            if (ok) { setPts(pts + 1); update((q) => ({ ...q, xp: q.xp + 15 })); } else miss(s);
             setI(i + 1);
           }} />
         </div>
@@ -121,11 +129,12 @@ function Builder({ onExit }: { onExit: () => void }) {
   );
 }
 
-function End({ pts, total, onExit }: { pts: number; total: number; onExit: () => void }) {
+function End({ pts, total, onExit, revenge = 0, onRevenge }: { pts: number; total: number; onExit: () => void; revenge?: number; onRevenge?: () => void }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
       <div className="text-6xl">🎯</div>
       <h2 className="font-display text-3xl font-bold">{pts}/{total}</h2>
+      {onRevenge && <RevengeButton count={revenge} onClick={onRevenge} />}
       <button onClick={onExit} className="w-full rounded-2xl bg-primary py-4 font-bold text-primary-foreground">Voltar aos jogos</button>
     </div>
   );

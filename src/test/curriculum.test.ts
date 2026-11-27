@@ -42,3 +42,13 @@ describe("complete learning path", () => {
     expect(levelUnlocked({ ...DEFAULT, examsPassed: [9] }, 10)).toBe(true);
   });
 });
+
+import { EASY_SENTENCES, builderSentences } from "@/lib/content";
+describe("sentence builder curve", () => {
+  it("starts with 3 simple level-1 sentences", () => {
+    const list = builderSentences();
+    expect(list).toHaveLength(4);
+    expect(EASY_SENTENCES).toContain("Nice to meet you");
+    list.slice(0, 3).forEach((s) => expect(EASY_SENTENCES).toContain(s));
+  });
+});

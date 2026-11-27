@@ -73,6 +73,12 @@ export const SENTENCES = [
   "I am on my way",
 ];
 
+/** Sentence Builder curve: 3 simple level-1 greetings first, then one slightly harder sentence. */
+export const EASY_SENTENCES = SENTENCES.slice(0, 5);
+export function builderSentences(): string[] {
+  return [...shuffle(EASY_SENTENCES).slice(0, 3), ...shuffle(SENTENCES.slice(5, 12)).slice(0, 1)];
+}
+
 export const ALL_WORDS: Word[] = [
   ...LEVELS.flatMap((l) => l.topics.flatMap((t) => t.words)),
   ...THINGS.flatMap((t) => t.words),

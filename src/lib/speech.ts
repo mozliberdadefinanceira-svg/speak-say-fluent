@@ -37,7 +37,8 @@ const RECOGNITION_VARIANTS: Record<string, string[]> = {
 
 /** Portuguese-speaker phonetic key: c/k/q, ç/ss/s, ph/f, doubled letters and weak final vowels. */
 export function phoneticKey(text: string): string {
-  return normalize(text, { ignoreArticles: true }).split(" ").map((w) => {
+  // "ç" sounds like "s": convert before normalize() strips the cedilla to "c".
+  return normalize(text.replace(/[çÇ]/g, "s"), { ignoreArticles: true }).split(" ").map((w) => {
     let k = w.replace(/ph/g, "f").replace(/qu(?=[ei])/g, "k").replace(/q/g, "k")
       .replace(/c(?=[ei])/g, "s").replace(/ck/g, "k").replace(/c/g, "k").replace(/z(?=$)/g, "s")
       .replace(/([a-z])\1+/g, "$1");
@@ -66,7 +67,7 @@ export function isMatch(heard: string[], accepted: string[], opts: { teaching?: 
     return accepted.some((a) => {
       const na = normalize(a, { ignoreArticles: true });
       if (!na) return false;
-      if (exactAnswer(nh, na) || phoneticKey(nh) === phoneticKey(na)) return true;
+      if (exactAnswer(nh, na) || phoneticKey(h) === phoneticKey(a)) return true;
       return 1 - lev(nh, na) / Math.max(nh.length, na.length) >= threshold;
     });
   });
@@ -84,7 +85,7 @@ export function matchKind(heard: string[], accepted: string[]): MatchKind {
     for (const a of accepted) {
       const na = normalize(a, { ignoreArticles: true });
       if (!na) continue;
-      if (exactAnswer(nh, na) || phoneticKey(nh) === phoneticKey(na)) return "exact";
+      if (exactAnswer(nh, na) || phoneticKey(h) === phoneticKey(a)) return "exact";
       best = Math.max(best, similarity(nh, na));
     }
   }
