@@ -1,7 +1,11 @@
 import { useSyncExternalStore } from "react";
 import { type Locale, LEVELS, levelWords } from "./content";
 
-export type WordStat = { correct: number; wrong: number; streak: number; status: "green" | "yellow" | "red" };
+export type WordStat = { correct: number; wrong: number; streak: number; status: "green" | "yellow" | "red"; box?: number; due?: string };
+
+/** Spaced repetition: days until the next review for each Leitner box (box 0 = due today). */
+export const SR_INTERVALS = [0, 1, 3, 7, 14, 30];
+export const addDays = (day: string, n: number) => new Date(Date.parse(day + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 export type Progress = {
   locale: Locale; xp: number; streakDays: number; lastDay: string | null;
   words: Record<string, WordStat>; topicsDone: string[]; examsPassed: number[];
@@ -31,14 +35,16 @@ export function useProgress() {
   return useSyncExternalStore((cb) => { subs.add(cb); return () => subs.delete(cb); }, read, () => DEFAULT);
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+export const today = () => new Date().toISOString().slice(0, 10);
 
 /** Pure rule: how a single answer changes a word's mastery. */
-export function applyAnswer(s: WordStat | undefined, ok: boolean, helped: boolean): WordStat {
+export function applyAnswer(s: WordStat | undefined, ok: boolean, helped: boolean, day = today()): WordStat {
   const cur = s ?? { correct: 0, wrong: 0, streak: 0, status: "yellow" as const };
-  if (!ok) return { ...cur, wrong: cur.wrong + 1, streak: 0, status: "red" };
+  if (!ok) return { ...cur, wrong: cur.wrong + 1, streak: 0, status: "red", box: 0, due: day };
   const streak = helped ? 0 : cur.streak + 1;
-  return { ...cur, correct: cur.correct + 1, streak, status: streak >= 2 ? "green" : "yellow" };
+  // A helped answer keeps the box and comes back tomorrow; a clean one moves up a box.
+  const box = helped ? Math.max(cur.box ?? 0, 1) : Math.min((cur.box ?? 0) + 1, SR_INTERVALS.length - 1);
+  return { ...cur, correct: cur.correct + 1, streak, status: streak >= 2 ? "green" : "yellow", box, due: addDays(day, helped ? 1 : SR_INTERVALS[box]!) };
 }
 
 export function recordAnswer(id: string, ok: boolean, helped = false) {
@@ -79,11 +85,15 @@ export function scheduleReview(ids: string[]) {
   if (!ids.length) return;
   update((p) => {
     const words = { ...p.words };
-    for (const id of ids) words[id] = { ...(words[id] ?? { correct: 0, wrong: 0, streak: 0 }), streak: 0, status: "red" };
+    for (const id of ids) words[id] = { ...(words[id] ?? { correct: 0, wrong: 0, streak: 0 }), streak: 0, status: "red", box: 0, due: today() };
     return { ...p, words };
   });
 }
-export const reviewIds = (p: Progress) => Object.entries(p.words).filter(([, s]) => s.status === "red").map(([id]) => id);
+/** Review queue: red words first, then any word whose spaced-repetition date has arrived (oldest first). */
+export const reviewIds = (p: Progress, day = today()) => Object.entries(p.words)
+  .filter(([, s]) => s.status === "red" || (!!s.due && s.due <= day))
+  .sort(([, a], [, b]) => (a.status === "red" ? 0 : 1) - (b.status === "red" ? 0 : 1) || (a.due ?? "").localeCompare(b.due ?? ""))
+  .map(([id]) => id);
 
 /** Pure rule: tapping the focus marker adds the id, tapping again removes it. */
 export const toggleId = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);

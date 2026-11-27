@@ -1,3 +1,4 @@
+import { WhyBox } from "@/components/WhyBox";
 import { PhoneticDiagnosis } from "@/components/PhoneticDiagnosis";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Volume2, Snail, HelpCircle, Check, X, Keyboard, ArrowRight, Star } from "lucide-react";
@@ -283,7 +284,10 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
             );
           })}
           {picked && picked === (wantsPt ? pt : s.word.en) && (
-            <p className="col-span-2 text-center text-sm font-semibold text-success">Isso! Agora diz no microfone para confirmar 🎙️</p>
+            <>
+              <p className="col-span-2 text-center text-sm font-semibold text-success">Isso! Agora diz no microfone para confirmar 🎙️</p>
+              <div className="col-span-2"><WhyBox en={s.word.en} /></div>
+            </>
           )}
         </div>
       )}
@@ -317,6 +321,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
               </div>
             )}
             {!fb.ok && fb.heard && <PhoneticDiagnosis target={target} heard={fb.heard} english={!wantsPt} />}
+            {!fb.ok && <WhyBox en={s.word.en} heard={wantsPt ? undefined : fb.heard} />}
             {!fb.ok && (isTeaching ? <p className="mt-3 text-left text-sm">Resposta: <b>{target}</b></p> : (
               <div className="mt-3 rounded-2xl border-2 border-success/40 bg-success/10 px-4 py-3 text-left">
                 <p className="text-xs font-bold uppercase tracking-wider text-success">Resposta correta</p>

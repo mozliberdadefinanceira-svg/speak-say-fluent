@@ -32,3 +32,4 @@ use the editor.
 - Keep speech transcription aliases in the shared speech matcher and personal-item factory, with English aliases in `altEn` and Portuguese aliases in `alt`, so every practice path uses the same tolerance without accepting the wrong response language.
 - Score short words by plain similarity plus a shared Portuguese-speaker phonetic key (`phoneticKey`) and curated variants; never artificially downgrade short answers, so accented but correct speech is not rejected.
 - Lessons always unlock the next topic; hesitant words are scheduled as red for the optional review route instead of a blocking confirmation round.
+- Spaced repetition lives in `applyAnswer` (Leitner boxes `SR_INTERVALS`, `due` date) and `reviewIds` (red first, then due); grammar "why" notes are local regex rules in `src/lib/explain.ts` — no external AI, so the app stays offline.

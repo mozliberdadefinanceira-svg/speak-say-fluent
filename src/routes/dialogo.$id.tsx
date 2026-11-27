@@ -2,6 +2,7 @@ import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Keyboard, Lightbulb, Mic, Volume2, X } from "lucide-react";
 import { PhoneticDiagnosis } from "@/components/PhoneticDiagnosis";
+import { WhyBox } from "@/components/WhyBox";
 import { Shell } from "@/components/Shell";
 import { scenarioById, judgeTurn, dialogXp, type Reply } from "@/lib/dialogs";
 import { finishDialog } from "@/lib/progress";
@@ -114,6 +115,7 @@ function Dialog() {
               </div>
             ) : <p>Quase! Não percebi — tenta uma das sugestões abaixo.</p>}
             {fb.heard && turn && <PhoneticDiagnosis target={(fb.reply ?? turn.replies[0]!).en} heard={fb.heard} />}
+            {turn && <WhyBox en={(fb.reply ?? turn.replies[0]!).en} heard={fb.heard} />}
           </div>
         )}
         {help && turn && (

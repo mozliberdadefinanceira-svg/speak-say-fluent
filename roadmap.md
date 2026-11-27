@@ -21,3 +21,4 @@
 - [x] Tolerância fonética, jogos com curva fácil e revanche, botão Limpar erros, foto opcional, fim de lição suave.
 - [x] Modo Diálogo com 4 cenários guiados por voz, sugestões, XP e progresso.
 - [x] Diagnóstico fonético por sílaba com dicas nas lições, diálogos e revisão.
+- [x] Repetição espaçada local e explicações "Porquê?" por regras, sem IA.

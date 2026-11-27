@@ -23,7 +23,7 @@ function Review() {
   const p = useProgress();
   const [words] = useState<Word[]>(() => {
     const all = [...ALL_WORDS, ...getPersonalItems()];
-    return shuffle(reviewIds(p).map((id) => all.find((w) => w.id === id)).filter((w): w is Word => !!w)).slice(0, 6);
+    return shuffle(reviewIds(p).map((id) => all.find((w) => w.id === id)).filter((w): w is Word => !!w).slice(0, 8));
   });
   const [done, setDone] = useState(false);
   return (
@@ -36,7 +36,7 @@ function Review() {
         <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
           <CheckCircle2 className="h-20 w-20 text-success" />
           <h2 className="font-display text-3xl font-bold">{words.length ? "Revisão feita!" : "Nada para rever"}</h2>
-          <p className="text-muted-foreground">{reviewIds(p).length ? `Ainda ${reviewIds(p).length} para rever — volta quando quiseres.` : "A tua fila vermelha está limpa."}</p>
+          <p className="text-muted-foreground">{reviewIds(p).length ? `Ainda ${reviewIds(p).length} para rever — volta quando quiseres.` : "Nada para rever hoje — as próximas revisões voltam no dia certo."}</p>
           <Link to="/" className="w-full max-w-sm rounded-2xl bg-primary py-4 font-bold text-primary-foreground">Voltar ao início</Link>
         </div>
       ) : (

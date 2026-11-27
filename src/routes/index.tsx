@@ -73,7 +73,7 @@ function Home() {
       {review > 0 && (
         <Link to="/revisao" className="mb-8 flex items-center gap-3 rounded-3xl border-2 border-destructive/40 bg-card p-4">
           <span className="grid h-11 w-11 place-items-center rounded-2xl bg-destructive/10 text-destructive"><RotateCcw className="h-5 w-5" /></span>
-          <span className="flex-1"><b className="block font-display text-lg">Limpar erros</b><span className="text-sm text-muted-foreground">{review} {review === 1 ? "palavra" : "palavras"} para rever · revisão rápida</span></span>
+          <span className="flex-1"><b className="block font-display text-lg">Limpar erros</b><span className="text-sm text-muted-foreground">{review} {review === 1 ? "palavra" : "palavras"} para rever hoje · erros e revisão espaçada</span></span>
           <Play className="h-5 w-5 text-primary" />
         </Link>
       )}
