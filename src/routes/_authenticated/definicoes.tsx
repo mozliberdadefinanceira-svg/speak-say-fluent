@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { countryOf } from "@/lib/account";
 import { flushAndForget } from "@/lib/cloud-sync";
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/_authenticated/definicoes")({
 
 function Account() {
   const nav = useNavigate();
+  const queryClient = useQueryClient();
   const [me, setMe] = useState<{ name: string; country: string; contact: string } | null>(null);
   useEffect(() => { void (async () => {
     const { data } = await supabase.auth.getSession();
@@ -36,6 +38,8 @@ function Account() {
   async function signOut() {
     if (!confirm("Sair da conta neste aparelho?")) return;
     await flushAndForget();
+    await queryClient.cancelQueries();
+    queryClient.clear();
     await supabase.auth.signOut();
     await nav({ to: "/auth", replace: true });
   }

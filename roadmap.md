@@ -43,8 +43,9 @@
 - [x] Manter todas as falas de acolhimento e orientação em português, aguardar o carregamento de vozes portuguesas e avisar quando não instaladas; testes e fluxo no navegador com áudio simulado em pt-PT/pt-BR.
 
 ## Administração
-- [ ] Resumos completos, tabela, pesquisa e filtros por país, Classe e atividade.
-- [ ] Acesso total liberado/gratuito com ação direta por aluno e proteção de administrador.
-- [ ] Registar acessos na nuvem sem alterar a sincronização do progresso.
-- [ ] Validar regras, segurança e fluxo do painel.
-- [ ] Designar a conta administradora indicada e manter acesso liberado apenas como marcação, sem bloquear prática gratuita.
+- [x] Resumos completos, tabela, pesquisa e filtros por país, Classe e atividade.
+- [x] Acesso total liberado/gratuito com ação direta por aluno e proteção de administrador.
+- [x] Registar acessos na nuvem sem alterar a sincronização do progresso.
+- [x] Validar regras, segurança e fluxo do painel: 184 testes, liberação/revogação persistente e proteção contra promoção própria.
+- [x] Manter acesso liberado apenas como marcação, sem bloquear prática gratuita.
+- [ ] Designar mozliberdadefinanceira@gmail.com como administrador — conta ainda não cadastrada; aguarda o utilizador criar a conta.

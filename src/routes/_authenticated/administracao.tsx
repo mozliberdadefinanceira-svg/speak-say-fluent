@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/administracao")({
 });
 function AdminError({ error }: ErrorComponentProps) {
   const router = useRouter();
-  return <main className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center gap-5 p-6 text-center"><ShieldCheck className="size-12 text-primary" /><h1 className="font-display text-3xl font-bold">Administração</h1><p role="alert">{error.message}</p><div className="flex gap-3"><Button variant="outline" asChild><Link to="/definicoes"><ArrowLeft />Voltar</Link></Button><Button onClick={() => void router.invalidate()}><RefreshCw />Tentar novamente</Button></div></main>;
+  return <main className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center gap-5 p-6 text-center"><ShieldCheck className="size-12 text-primary" /><h1 className="font-display text-3xl font-bold">Administração</h1><p role="alert">{error instanceof Error ? error.message : "Não foi possível abrir o painel."}</p><div className="flex gap-3"><Button variant="outline" asChild><Link to="/definicoes"><ArrowLeft />Voltar</Link></Button><Button onClick={() => void router.invalidate()}><RefreshCw />Tentar novamente</Button></div></main>;
 }
 function AdminPanel() {
   const { data: rows, isFetching, error: refreshError } = useSuspenseQuery(studentsQuery);
