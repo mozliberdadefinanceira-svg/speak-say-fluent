@@ -61,18 +61,6 @@ function Home() {
         </div>
       </header>
 
-      {p.streakDays >= 2 && p.streakCelebrated !== p.streakDays ? (() => { const line = mentorLine("streak", p.streakDays); return (
-        <div role="status" className="mb-4 rounded-3xl border-2 border-accent bg-accent/15 p-4 text-center">
-          <Mentor crop="half" celebrating message={`🔥 ${p.streakDays} ${line.pt}`} say={`${p.streakDays} ${line.pt}`} />
-          <button onClick={() => update((q) => ({ ...q, streakCelebrated: q.streakDays }))} className="mt-2 w-full rounded-2xl bg-primary py-3 font-bold text-primary-foreground">Obrigado, NanoLingo!</button>
-        </div>); })() : <Mentor welcome />}
-
-      <div className="mb-4 flex items-center gap-3 rounded-3xl border-2 border-accent/40 bg-accent/10 p-4">
-        <span className="text-3xl">🎙️</span>
-        <span className="flex-1"><b className="block font-display text-lg">{formatSpoken(spokenToday(p))} a falar inglês hoje</b>
-          <span className="text-sm text-muted-foreground">{spokenToday(p) > 0 ? "Que orgulho! Cada segundo em voz alta conta." : "Diz a primeira palavra do dia — estamos contigo."}</span></span>
-      </div>
-
       <section className="mb-6 border-y-2 border-primary/30 py-6">
         <p className="text-sm font-bold text-primary">{firstLesson ? "Comece por aqui" : `Classe ${activeLevel ?? 10} · O teu próximo passo`}</p>
         <h2 className="mt-1 font-display text-2xl font-bold leading-tight">
@@ -96,6 +84,18 @@ function Home() {
           </Link>
         )}
       </section>
+
+      {p.streakDays >= 2 && p.streakCelebrated !== p.streakDays ? (() => { const line = mentorLine("streak", p.streakDays); return (
+        <div role="status" className="mb-4 border-y border-accent/40 py-4 text-center">
+          <Mentor crop="full" celebrating message={`🔥 ${p.streakDays} ${line.pt}`} say={`${p.streakDays} ${line.pt}`} />
+          <Button onClick={() => update((q) => ({ ...q, streakCelebrated: q.streakDays }))} className="mt-2 w-full">Obrigado, NanoLingo!</Button>
+        </div>); })() : <Mentor welcome />}
+
+      <div className="mb-6 flex items-center gap-3 border-y border-accent/30 py-4">
+        <span className="text-3xl">🎙️</span>
+        <span className="flex-1"><b className="block font-display text-lg">{formatSpoken(spokenToday(p))} a falar inglês hoje</b>
+          <span className="text-sm text-muted-foreground">{spokenToday(p) > 0 ? "Que orgulho! Cada segundo em voz alta conta." : "Diz a primeira palavra do dia — estamos contigo."}</span></span>
+      </div>
 
       {review > 0 && (
         <Link to="/revisao" className="mb-8 flex items-center gap-3 rounded-3xl border-2 border-destructive/40 bg-card p-4">

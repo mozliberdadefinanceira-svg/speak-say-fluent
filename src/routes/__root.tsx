@@ -8,14 +8,14 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { registerOffline } from "../lib/pwa";
 import { supabase } from "@/integrations/supabase/client";
 import { startCloudSync, stopCloudSync } from "../lib/cloud-sync";
-import { activateLocalAccount, forgetLocalAccount, localAccountId } from "../lib/local-account";
+import { activateLocalAccount, forgetLocalAccount, localAccountId, subscribeAccount } from "../lib/local-account";
 import { purgeVoiceDatabase } from "../lib/voice-capsules";
 
 function NotFoundComponent() {
@@ -129,6 +129,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const userId = useSyncExternalStore(subscribeAccount, localAccountId, () => null);
   const router = useRouter();
   useEffect(() => { void registerOffline(); }, []);
   useEffect(() => {
@@ -154,7 +155,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <Outlet key={userId ?? "signed-out"} />
     </QueryClientProvider>
   );
 }

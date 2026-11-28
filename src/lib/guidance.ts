@@ -27,8 +27,8 @@ export const GAME_GUIDES: Record<string, string> = {
 
 export function pageGuide(path: string): GuideStep[] {
   if (path === "/") return [
-    { text: "Vamos aprender juntos. Toca em Continuar para começar o teu tema de hoje.", selector: 'a[href^="/licao/"]', label: "Continuar" },
-    { text: "Abre uma classe na trilha para ver os temas. Antes da avaliação, podes ouvir as palavras no Resumo.", selector: "details summary" },
+    { text: "Vamos aprender juntos. Toca no botão da tua próxima lição para começar. Se esta é a tua primeira vez, toca em Começar minha primeira lição.", selector: 'a[href^="/licao/"]' },
+    { text: "A tua Classe está aqui. Para consultar a trilha completa, toca em Ver todas as Classes e temas. Antes da avaliação, podes ouvir as palavras no Resumo.", selector: '[aria-controls="classes-list"]' },
     { text: "Em baixo, escolhe Diálogos para conversar, Jogos para praticar ou Minhas Coisas para aprender os teus objetos.", selector: "nav" },
   ];
   if (path === "/missao") return [{ text: "Bem-vindo ao NanoLingo! Vou ensinar-te a pedir um café. Toca em Aceito a missão para ouvir e repetir. Se quiseres ouvir esta orientação, toca no altifalante aqui.", selector: "button", label: "Aceito a missão" }];

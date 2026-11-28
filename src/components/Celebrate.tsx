@@ -11,7 +11,7 @@ export function Celebrate({ emoji = "🎉", title, stats, children, seed = 0 }: 
   const line = mentorLine("win", seed);
   useEffect(() => { vibrate("triumph"); }, []);
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+    <div data-guided-practice="true" className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
       <Confetti />
       <Mentor crop="full" celebrating message={line.pt} say={line.pt} />
       <span className="animate-flame-pop text-5xl" aria-hidden="true">{emoji}</span>

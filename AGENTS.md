@@ -44,7 +44,7 @@ use the editor.
 - Render affective reactions through Mentor and shared mentor-reactions rules without replacing official mascot artwork or interrupting step audio.
 - Accounts use Cloud email/password auth: phone sign-ups use the derived address from `phoneLogin` (country dial code + number) and every password goes through `authPassword`, so any password works and phone accounts need no SMS; auto-confirm is on because sign-up must enter the app immediately.
 - Signed-in pages live under `src/routes/_authenticated/` (index.tsx keeps its own ssr:false gate); gates use `signedInUserId`, which trusts the saved session when offline so the offline app keeps opening.
-- Device progress, personal objects and warm-up keys use `local-account.ts` account-ID namespaces; voice capsules use per-account IndexedDB databases, and identity changes invalidate in-memory stores before rendering, so switching accounts cannot expose the previous learner.
+- Device progress, personal objects and warm-up keys use `local-account.ts` account-ID namespaces; voice capsules use per-account IndexedDB databases, and identity changes invalidate stores and remount the route subtree before rendering, so switching accounts cannot expose previous learner state or audio previews.
 - Progress syncs through `cloud-sync.ts` to `user_progress` (one jsonb row per user), merged with `mergeProgress`; explicit sign-out saves successfully before purging account storage and capsules, so unsynced learning is not silently lost.
 
 - Administration uses authenticated server functions plus database-enforced roles in a separate table; never trust client state or signup metadata for privileges, so direct calls cannot bypass authorization.
