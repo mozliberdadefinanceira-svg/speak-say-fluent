@@ -36,3 +36,5 @@ use the editor.
 - Voice mirror recordings stay in memory as object URLs (src/lib/mirror.ts), never stored or uploaded; win screens use the shared Celebrate component.
 - Use the shared Mentor component for mascot interactions and its local progress notebook; cache its CDN asset pointers with the offline worker so every surface uses the same art and saved notes.
 - Mic capture goes through `useVoiceCapture`: SpeechRecognition gets exclusive mic access (never run getUserMedia/MediaRecorder alongside it — on phones it causes instant no-speech); continuous only on desktop, single-sentence on mobile; pt-PT falls back to pt-BR; failures show keyboard/diagnostic exits instead of counting as wrong.
+- Session meaning teaching (`sayPt`) uses the localized Portuguese translation and `speechLang` for automatic and replay audio; cancel pending step audio on transitions so English cannot leak into the meaning step.
+- Keep first-visit presentation in the shared Shell guide and local `guidesSeen`; permanent practice instructions use shared `lessonInstruction` and cancellable `speakSequence` so Portuguese guidance never overlaps English examples or microphone capture.

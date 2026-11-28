@@ -5,8 +5,8 @@ import { PhoneticDiagnosis } from "@/components/PhoneticDiagnosis";
 import { WhyBox } from "@/components/WhyBox";
 import { Shell } from "@/components/Shell";
 import { scenarioById, judgeTurn, dialogXp, type Reply } from "@/lib/dialogs";
-import { finishDialog } from "@/lib/progress";
-import { recognitionSupported, speak, tone, sfx } from "@/lib/speech";
+import { finishDialog, useProgress } from "@/lib/progress";
+import { recognitionSupported, speak, speakSequence, speechLang, tone, sfx } from "@/lib/speech";
 import { useVoiceCapture } from "@/hooks/use-voice-capture";
 import { VoiceLive } from "@/components/VoiceLive";
 import { VoiceMirror } from "@/components/VoiceMirror";
@@ -15,6 +15,8 @@ import { Celebrate } from "@/components/Celebrate";
 import { almost } from "@/lib/warmth";
 import { pronunciationGuide } from "@/lib/pronunciation";
 import { Mentor } from "@/components/Mentor";
+import { AudioInstruction } from "@/components/AudioInstruction";
+import { guidanceVoiceOn } from "@/lib/guidance";
 
 export const Route = createFileRoute("/dialogo/$id")({
   loader: ({ params }) => { const s = scenarioById(params.id); if (!s) throw notFound(); return { title: s.title }; },
@@ -33,6 +35,7 @@ type Line = { who: "them" | "me"; en: string; pt?: string };
 type Feedback = { kind: "ok" | "close" | "wrong"; heard: string; reply?: Reply } | null;
 
 function Dialog() {
+  const p = useProgress();
   const { id } = Route.useParams();
   const s = scenarioById(id)!;
   const [i, setI] = useState(0);
@@ -51,9 +54,14 @@ function Dialog() {
 
   useEffect(() => { setMic(recognitionSupported()); }, []);
   useEffect(() => {
-    if (!turn) return;
+    if (!turn) return undefined;
     setLog((l) => [...l, { who: "them", en: turn.partner, pt: turn.partnerPt }]);
+    if (guidanceVoiceOn(p)) {
+      const stop = speakSequence([{ text: "Ouve a outra pessoa em inglês.", lang: speechLang("pt", p.locale) }, { text: turn.partner, lang: "en-US" }, { text: "Agora responde em inglês. Toca no microfone ou em Teclado. Se precisares, toca em Sugestões.", lang: speechLang("pt", p.locale) }]);
+      return stop;
+    }
     speak(turn.partner);
+    return undefined;
   }, [i]);
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [log, fb, help]);
 
@@ -96,12 +104,13 @@ function Dialog() {
 
   return (
     <Shell nav={false}>
-      <div className="mb-4 flex items-center gap-3">
+      <div className="mb-4 flex items-center gap-3" data-guided-practice="true">
         <Link to="/dialogos" aria-label="Sair"><X /></Link>
         <h1 className="flex-1 font-display text-lg font-bold">{s.emoji} {s.title}</h1>
         <span className="text-sm font-semibold text-muted-foreground">{i + 1}/{s.turns.length}</span>
       </div>
       <Mentor key={i} celebrating={i > 0 && !fb} message={fb ? "Sem pressa. Uma conversa aprende-se conversando." : "Estou contigo nesta conversa. A tua voz conta!"} />
+      <AudioInstruction auto={false} text={help ? "Escolhe uma sugestão para ouvir devagar. Depois responde em inglês no microfone ou no teclado." : "Ouve a outra pessoa. Agora responde em inglês. Toca em Sugestões se precisares de uma frase para começar."} />
       <div className="flex flex-1 flex-col gap-3 pb-4">
         {log.map((l, k) => (
           <div key={k} className={`max-w-[85%] rounded-3xl p-4 ${l.who === "them" ? "self-start bg-card border border-border" : "self-end bg-primary text-primary-foreground"}`}>

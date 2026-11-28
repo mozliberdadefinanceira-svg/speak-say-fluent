@@ -9,6 +9,7 @@ import { speak } from "@/lib/speech";
 import { pronunciationGuide } from "@/lib/pronunciation";
 import { explanations } from "@/lib/explain";
 import { cn } from "@/lib/utils";
+import { AudioInstruction } from "@/components/AudioInstruction";
 
 type Crop = keyof typeof MASCOT_ASSETS;
 
@@ -64,6 +65,7 @@ export function Mentor({ welcome = false, message, celebrating = false, crop = "
         <Mascot crop="avatar" className="w-16 shrink-0" />
         <div><DialogTitle className="font-display text-2xl">Meu livro B2</DialogTitle><DialogDescription>{book.pt}</DialogDescription></div>
       </div>
+      <AudioInstruction firstVisitKey={`notebook:${tab}`} text={tab === "words" ? "Este é o teu livro. Procura uma expressão ou toca no altifalante para ouvir inglês. O caracol lê devagar. Toca em Notas para escrever as tuas descobertas." : tab === "notes" ? "Escreve a tua descoberta no caderno e toca em Guardar notas." : "Lê as explicações destas expressões. Podes voltar às palavras ou às tuas notas nos botões acima."} />
       <div role="tablist" aria-label="Secções do livro" className="grid grid-cols-3 gap-1 border-b border-border pb-2">
         {([['words', 'Palavras'], ['notes', 'Notas'], ['rules', 'Regras']] as const).map(([id, label]) =>
           <Button key={id} role="tab" aria-selected={tab === id} aria-controls={`book-${id}`} id={`tab-${id}`} variant={tab === id ? "secondary" : "ghost"} onClick={() => setTab(id)}>{label}</Button>)}

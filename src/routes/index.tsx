@@ -12,6 +12,7 @@ import { pronunciationGuide } from "@/lib/pronunciation";
 import { speak } from "@/lib/speech";
 import { Mentor } from "@/components/Mentor";
 import { mentorLine } from "@/lib/mentor";
+import { AudioInstruction } from "@/components/AudioInstruction";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -177,6 +178,7 @@ function WarmupCard({ onDismiss }: { onDismiss: () => void }) {
           <button onClick={onDismiss} aria-label="Deixar para depois" className="rounded-full bg-muted p-2 text-muted-foreground"><X className="h-5 w-5" /></button>
         </div>
         <p className="mt-2 text-sm text-muted-foreground">Primeiro aprende e repete; só depois vêm os testes.</p>
+        <AudioInstruction firstVisitKey="warmup-intro" text="Este é o aquecimento do dia. Toca em Começar aquecimento para ouvir e repetir os teus objetos. Se preferires seguir para a trilha, toca em Deixar para depois." />
         <div className="mt-4 space-y-3">
           {items.map((item) => (
             <div key={item.id} className="flex items-center gap-3 rounded-2xl bg-secondary p-3 text-secondary-foreground">

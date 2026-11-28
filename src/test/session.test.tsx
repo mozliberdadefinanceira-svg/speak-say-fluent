@@ -1,10 +1,20 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render as renderView, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Session, lessonSteps, step } from "@/components/Session";
 import { gradeName, type Word } from "@/lib/content";
 import { DEFAULT_PERSONAL_ITEMS } from "@/lib/personal";
+import * as speech from "@/lib/speech";
+import { DEFAULT, update } from "@/lib/progress";
 
 const word: Word = { id: "test-hello", en: "Hello", pt: "Olá" };
+
+function render(ui: Parameters<typeof renderView>[0]) {
+  const result = renderView(ui);
+  // Unsupported browsers now offer offline recording first: explicitly choose keyboard practice.
+  const keyboard = screen.queryByRole("button", { name: "Usar teclado" });
+  if (keyboard) fireEvent.click(keyboard);
+  return result;
+}
 
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
@@ -131,5 +141,65 @@ describe("regional grade names", () => {
   it("uses Classe in Mozambique and Série in Brazil", () => {
     expect(gradeName(1, "mz")).toBe("1ª Classe");
     expect(gradeName(10, "br")).toBe("10ª Série");
+  });
+});
+
+describe("Portuguese meaning audio", () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    update(() => ({ ...DEFAULT }));
+  });
+
+  it("keeps spoken lesson guidance on later visits after presentations are seen", () => {
+    vi.useFakeTimers();
+    update(() => ({ ...DEFAULT, guidesSeen: ["page:/licao/class", "page:/missao"] }));
+    const sequence = vi.spyOn(speech, "speakSequence").mockReturnValue(() => {});
+    const first = render(<Session initial={[step("sayEn", word)]} onFinish={() => {}} />);
+    vi.advanceTimersByTime(250);
+    first.unmount();
+    render(<Session initial={[step("sayEn", word)]} onFinish={() => {}} />);
+    vi.advanceTimersByTime(250);
+    expect(sequence).toHaveBeenCalledTimes(2);
+    expect(sequence).toHaveBeenLastCalledWith(expect.arrayContaining([{ text: "Hello", lang: "en-US" }]));
+  });
+
+  it.each([
+    ["mz", "pt-PT", "Telemóvel"],
+    ["br", "pt-BR", "Celular"],
+  ] as const)("teaches and replays the Portuguese meaning for %s", (locale, lang, translation) => {
+    vi.useFakeTimers();
+    update(() => ({ ...DEFAULT, locale }));
+    const speak = vi.spyOn(speech, "speak").mockImplementation(() => {});
+    const sequence = vi.spyOn(speech, "speakSequence").mockReturnValue(() => {});
+    const phone: Word = { id: "test-phone", en: "Cell phone", pt: "Telemóvel", br: "Celular" };
+    render(<Session initial={[step("sayEn", phone), step("sayPt", phone)]} onFinish={() => {}} />);
+    vi.advanceTimersByTime(250);
+    expect(sequence).toHaveBeenLastCalledWith(expect.arrayContaining([{ text: "Cell phone", lang: "en-US" }]));
+
+    fireEvent.change(screen.getByLabelText("Resposta escrita"), { target: { value: "Cell phone" } });
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    speak.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Agora o significado" }));
+    vi.advanceTimersByTime(250);
+    expect(speak).toHaveBeenCalledExactlyOnceWith(`Significa: ${translation}. Agora fala em português.`, { lang });
+
+    fireEvent.click(screen.getByRole("button", { name: /^Ouvir$/ }));
+    expect(speak).toHaveBeenLastCalledWith(translation, { lang });
+    fireEvent.click(screen.getByRole("button", { name: /^Lento$/ }));
+    expect(speak).toHaveBeenLastCalledWith(translation, { lang, slow: true });
+    expect(speak.mock.calls.some(([text]) => text.includes("Cell phone"))).toBe(false);
+  });
+
+  it("cancels pending English audio when moving quickly to sayPt", () => {
+    vi.useFakeTimers();
+    const speak = vi.spyOn(speech, "speak").mockImplementation(() => {});
+    render(<Session initial={[step("sayEn", word), step("sayPt", word)]} onFinish={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Resposta escrita"), { target: { value: "Hello" } });
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    fireEvent.click(screen.getByRole("button", { name: "Agora o significado" }));
+    vi.advanceTimersByTime(250);
+    expect(speak).toHaveBeenCalledExactlyOnceWith("Significa: Olá. Agora fala em português.", { lang: "pt-PT" });
   });
 });

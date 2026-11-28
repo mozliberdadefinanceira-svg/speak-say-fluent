@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { listen, fallbackLang, LISTEN_MESSAGES, type ListenError } from "@/lib/speech";
+import { listen, fallbackLang, cancelSpeech, LISTEN_MESSAGES, type ListenError } from "@/lib/speech";
 import { clearRecording } from "@/lib/mirror";
 import { addSpoken } from "@/lib/progress";
 
@@ -27,7 +27,7 @@ export function useVoiceCapture() {
   }
 
   async function capture(lang: string): Promise<string[]> {
-    window.speechSynthesis?.cancel();
+    cancelSpeech();
     clearRecording();
     userStopped.current = false;
     setOn(true); setInterim(""); setError(null); setSpeaking(false);

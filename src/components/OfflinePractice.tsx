@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, Play, Volume2, Check, RotateCcw, X } from "lucide-react";
 import { startRecording, recorderSupported, type Recording } from "@/lib/mirror";
-import { speak } from "@/lib/speech";
+import { speak, cancelSpeech } from "@/lib/speech";
 import { addSpoken } from "@/lib/progress";
 
 export type PracticeTarget = { text: string; lang: string; hidden?: boolean; onDone: (ok: boolean) => void };
@@ -27,7 +27,7 @@ export function OfflinePractice({ text, lang, hidden = false, onDone }: Practice
   useEffect(() => () => { clearTimeout(timer.current); void rec.current?.stop(); }, []);
 
   async function record() {
-    window.speechSynthesis?.cancel();
+    cancelSpeech();
     setFailed(false); setUrl(null); setPhase("recording");
     const r = startRecording(setLevel);
     rec.current = r;
@@ -74,7 +74,7 @@ export function OfflinePractice({ text, lang, hidden = false, onDone }: Practice
           : <p className="mt-1 text-sm text-muted-foreground">Ouve as duas e compara a pronúncia.</p>}
         {hidden && <p className="mt-2 rounded-xl bg-success/10 px-3 py-2">Resposta certa: <b className="font-display text-lg">{text}</b></p>}
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <button disabled={!url} onClick={() => { if (url) { window.speechSynthesis?.cancel(); void new Audio(url).play(); } }} className="flex items-center justify-center gap-1 rounded-xl bg-secondary py-2 text-sm font-bold text-secondary-foreground disabled:opacity-40"><Play className="h-4 w-4" />A minha voz</button>
+          <button disabled={!url} onClick={() => { if (url) { cancelSpeech(); void new Audio(url).play(); } }} className="flex items-center justify-center gap-1 rounded-xl bg-secondary py-2 text-sm font-bold text-secondary-foreground disabled:opacity-40"><Play className="h-4 w-4" />A minha voz</button>
           <button onClick={native} className="flex items-center justify-center gap-1 rounded-xl bg-secondary py-2 text-sm font-bold text-secondary-foreground"><Volume2 className="h-4 w-4" />Nativa {english ? "🇺🇸" : ""}</button>
         </div>
         <button onClick={() => confirm(true)} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-success py-3 font-bold text-primary-foreground"><Check className="h-5 w-5" />{hidden ? "Acertei!" : "Falei! Pronúncia conferida"}</button>

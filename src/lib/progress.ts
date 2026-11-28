@@ -20,6 +20,8 @@ export type Progress = {
   mentorNote?: string;
   mentorVoice?: boolean;
   streakCelebrated?: number;
+  guidanceVoice?: boolean;
+  guidesSeen?: string[];
 };
 
 const KEY = "nanolingo:v1";

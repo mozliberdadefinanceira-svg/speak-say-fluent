@@ -12,6 +12,7 @@ import { recognitionSupported, speak, speechLang } from "@/lib/speech";
 import { useProgress, statusOf } from "@/lib/progress";
 import { pronunciationGuide } from "@/lib/pronunciation";
 import { addPersonalItem, createPersonalItem, removePersonalItem, translateObjectName, usePersonalItems } from "@/lib/personal";
+import { AudioInstruction } from "@/components/AudioInstruction";
 
 export const Route = createFileRoute("/coisas")({
   head: () => ({ meta: [
@@ -143,6 +144,7 @@ function AddObject({ locale, onClose }: { locale: "mz" | "br"; onClose: () => vo
     <div className="fixed inset-0 z-50 overflow-y-auto bg-background/95 px-5 py-6" role="dialog" aria-modal="true" aria-labelledby="add-object-title">
       <div className="mx-auto max-w-md rounded-3xl border-2 border-border bg-card p-5 shadow-[var(--shadow-pop)]">
         <div className="mb-4 flex items-center justify-between"><h2 id="add-object-title" className="font-display text-2xl font-bold">Novo objeto pessoal</h2><button onClick={onClose} className="font-bold text-muted-foreground">Fechar</button></div>
+        <AudioInstruction firstVisitKey="object-form" text={name.trim() ? (english.trim() ? "Confere o nome e a tradução. Agora toca em Guardar e ouvir. A foto é opcional." : "Agora escreve a tradução em inglês no campo abaixo.") : "Escreve o nome do objeto em português. Se houver microfone, podes dizer o nome. A foto é opcional; depois confere a tradução e toca em Guardar e ouvir."} />
         <label className={`flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-3xl border-2 border-dashed border-primary bg-secondary font-bold text-secondary-foreground ${photo ? "h-48" : ""}`}>
           {photo ? <img src={photo} alt="Objeto escolhido" className="h-full max-h-44 w-full object-cover" /> : <><Camera className="h-9 w-9" />Tirar foto ou escolher imagem<span className="text-xs font-semibold opacity-70">Opcional — sem foto usamos um ícone</span></>}
           <input type="file" accept="image/*" capture="environment" className="hidden" onChange={async (event) => {

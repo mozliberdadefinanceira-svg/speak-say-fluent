@@ -12,6 +12,9 @@ import { MATCH_PAIRS, MATCH_ROUND_SECONDS, matchPoints } from "@/lib/match";
 import type { Word } from "@/lib/content";
 import { getPersonalItems, selectPersonalItems } from "@/lib/personal";
 import { Mentor } from "@/components/Mentor";
+import { AudioInstruction } from "@/components/AudioInstruction";
+import { Button } from "@/components/ui/button";
+import { GAME_GUIDES, guideSeen } from "@/lib/guidance";
 
 export const Route = createFileRoute("/jogos")({
   head: () => ({ meta: [
@@ -26,23 +29,32 @@ export const Route = createFileRoute("/jogos")({
 });
 
 function Games() {
-  const [g, setG] = useState<null | "qc" | "sb" | "fr" | "mm" | "clock" | "sounds">(null);
+  type Game = "qc" | "sb" | "fr" | "mm" | "clock" | "sounds";
+  const p = useProgress();
+  const [g, setG] = useState<Game | null>(null);
+  const [pending, setPending] = useState<Game | null>(null);
+  const choose = (game: Game) => { if ((p.guidesSeen ?? []).includes(`game:${game}`)) setG(game); else setPending(game); };
   return (
     <Shell>
       <h1 className="mb-6 font-display text-3xl font-bold">Minijogos</h1>
-      {!g && <Mentor message="Vamos brincar com o que já aprendeste? Estou na tua equipa!" />}
-      {!g && (
+      {!g && !pending && <Mentor message="Vamos brincar com o que já aprendeste? Estou na tua equipa!" />}
+      {pending && <div data-guided-practice="true">
+        <AudioInstruction text={GAME_GUIDES[pending] ?? "Ouve e segue as opções da partida."} />
+        <div className="flex flex-wrap gap-2"><Button onClick={() => { update((q) => ({ ...q, guidesSeen: guideSeen(q.guidesSeen, `game:${pending}`) })); setG(pending); setPending(null); }}>Começar partida</Button><Button variant="ghost" onClick={() => setPending(null)}>Voltar</Button></div>
+      </div>}
+      {!g && !pending && (
         <div className="space-y-3">
           <p className="text-sm font-bold uppercase tracking-wider text-muted-foreground">😎 Modo casual · 60 segundos</p>
-          <Card onClick={() => setG("clock")} emoji="⏰" title="Desafio do Relógio" text="Vês em português, tocas no inglês. Quantas fazes em 60s?" />
-          <Card onClick={() => setG("sounds")} emoji="👂" title="Reconhecimento de Sons" text="Só ouves o som — descobre qual palavra foi dita!" />
+          <Card onClick={() => choose("clock")} emoji="⏰" title="Desafio do Relógio" text="Vês em português, tocas no inglês. Quantas fazes em 60s?" />
+          <Card onClick={() => choose("sounds")} emoji="👂" title="Reconhecimento de Sons" text="Só ouves o som — descobre qual palavra foi dita!" />
           <p className="pt-2 text-sm font-bold uppercase tracking-wider text-muted-foreground">🔥 Desafios</p>
-          <Card onClick={() => setG("fr")} emoji="🔥" title="Fever Rush" text="45 segundos, combos e multiplicadores até 5x!" />
-          <Card onClick={() => setG("mm")} emoji="🧠" title="Match Madness" text="60 segundos a ligar pares inglês ↔ português!" />
-          <Card onClick={() => setG("qc")} emoji="⚡" title="Quick Choice falado" text="Ouve em inglês e diz a opção certa." />
-          <Card onClick={() => setG("sb")} emoji="🧩" title="Construtor de Frases" text="Monta a frase e diz em voz alta." />
+          <Card onClick={() => choose("fr")} emoji="🔥" title="Fever Rush" text="45 segundos, combos e multiplicadores até 5x!" />
+          <Card onClick={() => choose("mm")} emoji="🧠" title="Match Madness" text="60 segundos a ligar pares inglês ↔ português!" />
+          <Card onClick={() => choose("qc")} emoji="⚡" title="Quick Choice falado" text="Ouve em inglês e diz a opção certa." />
+          <Card onClick={() => choose("sb")} emoji="🧩" title="Construtor de Frases" text="Monta a frase e diz em voz alta." />
         </div>
       )}
+      {g && <span data-guided-practice="true" className="hidden" />}
       {(g === "clock" || g === "sounds") && <Casual60 key={g} mode={g} onExit={() => setG(null)} />}
       {g === "qc" && <QuickChoice onExit={() => setG(null)} />}
       {g === "fr" && <FeverRush onExit={() => setG(null)} />}

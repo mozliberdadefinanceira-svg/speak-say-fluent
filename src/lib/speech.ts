@@ -101,7 +101,8 @@ function americanVoice(synth: SpeechSynthesis, lang: string) {
     return voices.find((voice) => voice.lang.replace("_", "-") === "en-US") ??
       voices.find((voice) => voice.lang.startsWith("en-US")) ??
       voices.find((voice) => voice.lang.startsWith("en"));
-  return voices.find((voice) => voice.lang.startsWith(lang.slice(0, 2)));
+  return voices.find((voice) => voice.lang.replace("_", "-").toLowerCase() === lang.toLowerCase()) ??
+    voices.find((voice) => voice.lang.startsWith(lang.slice(0, 2)));
 }
 
 function utterance(text: string, synth: SpeechSynthesis, rate: number, lang = "en-US") {
@@ -121,6 +122,32 @@ export function speak(text: string, opts: { slow?: boolean; lang?: string } = {}
   synth.resume();
   if (run !== speechRun) return;
   synth.speak(utterance(text, synth, opts.slow ? 0.55 : 0.95, opts.lang));
+}
+
+export type SpokenPart = { text: string; lang: string; slow?: boolean };
+export const speechRevision = () => speechRun;
+
+export function cancelSpeech() {
+  speechRun++;
+  if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+}
+
+/** Keep Portuguese instructions and English examples in order, without overlapping voices. */
+export function speakSequence(parts: SpokenPart[]): () => void {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return () => {};
+  const synth = window.speechSynthesis;
+  const run = ++speechRun;
+  synth.cancel(); synth.resume();
+  const next = (index: number) => {
+    if (run !== speechRun) return;
+    const part = parts[index];
+    if (!part) return;
+    const audio = utterance(part.text, synth, part.slow ? 0.55 : 0.95, part.lang);
+    audio.onend = () => next(index + 1);
+    synth.speak(audio);
+  };
+  next(0);
+  return () => { if (run === speechRun) { speechRun++; synth.cancel(); } };
 }
 
 export type PlaybackMode = "normal" | "paused" | "ultraSlow";

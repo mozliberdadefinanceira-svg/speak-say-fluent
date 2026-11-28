@@ -5,10 +5,12 @@ import { Shell } from "@/components/Shell";
 import { MicButton } from "@/components/Session";
 import { VoiceMirror } from "@/components/VoiceMirror";
 import { Celebrate } from "@/components/Celebrate";
-import { isMatch, speak, sfx } from "@/lib/speech";
+import { isMatch, speak, speakSequence, speechLang, sfx } from "@/lib/speech";
 import { pronunciationGuide } from "@/lib/pronunciation";
-import { finishOnboarding, update } from "@/lib/progress";
+import { finishOnboarding, update, useProgress } from "@/lib/progress";
 import { almost } from "@/lib/warmth";
+import { AudioInstruction } from "@/components/AudioInstruction";
+import { guidanceVoiceOn } from "@/lib/guidance";
 
 export const Route = createFileRoute("/missao")({
   head: () => ({ meta: [
@@ -26,6 +28,12 @@ const PHRASE = "A coffee, please!";
 export const MISSION_XP = 20;
 
 function Mission() {
+  const p = useProgress();
+  const instruction = "Significa: um café, por favor. Agora toca no microfone e repete em inglês. Se não puderes usar o microfone, toca em Usar teclado.";
+  const teach = () => {
+    if (guidanceVoiceOn(p)) speakSequence([{ text: "Ouve como pedir um café em inglês.", lang: speechLang("pt", p.locale) }, { text: PHRASE, lang: "en-US" }, { text: instruction, lang: speechLang("pt", p.locale) }]);
+    else speak(PHRASE);
+  };
   const [stage, setStage] = useState<"intro" | "speak" | "win">("intro");
   const [tries, setTries] = useState(0);
   const [heard, setHeard] = useState<string | null>(null);
@@ -51,13 +59,13 @@ function Mission() {
 
   return (
     <Shell nav={false}>
-      <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
+      <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center" data-guided-practice={stage === "speak" ? "true" : undefined}>
         {stage === "intro" ? (
           <>
             <div className="text-7xl">☕🇺🇸</div>
             <h1 className="font-display text-3xl font-bold">Bem-vindo! A tua primeira missão</h1>
             <p className="text-muted-foreground">Estás num café em Nova Iorque. Em menos de 90 segundos vais pedir um café em inglês — com a tua voz. Sem vergonha: aqui errar é treinar.</p>
-            <button onClick={() => { setStage("speak"); speak(PHRASE); }} className="w-full max-w-sm rounded-2xl bg-primary py-4 font-bold text-primary-foreground">Aceito a missão! 🚀</button>
+            <button onClick={() => { setStage("speak"); teach(); }} className="w-full max-w-sm rounded-2xl bg-primary py-4 font-bold text-primary-foreground">Aceito a missão! 🚀</button>
             <button onClick={() => update((p) => ({ ...p, onboarded: true }))} className="text-sm text-muted-foreground underline"><Link to="/">Saltar por agora</Link></button>
           </>
         ) : (
@@ -73,6 +81,7 @@ function Mission() {
               </div>
             </div>
             {heard !== null && <p role="status" className="rounded-2xl bg-accent/15 p-3 text-sm">Ouvi “{heard}”. {almost(tries)} Mais uma vez, com confiança!</p>}
+            <AudioInstruction text={instruction} auto={false} onPlay={teach} />
             <MicButton key={tries} lang="en-US" onResult={onResult} practice={{ text: PHRASE, lang: "en-US", onDone: (ok) => { if (ok) onResult([PHRASE]); } }} />
           </>
         )}

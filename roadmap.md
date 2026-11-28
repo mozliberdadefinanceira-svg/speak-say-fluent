@@ -1,5 +1,8 @@
 # NanoLingo — expansão da trilha
 
+- [x] Corrigir áudio automático e botões na etapa de significado em português, com idioma regional e testes.
+- [x] Apresentar telas e botões apenas na primeira utilização, com áudio português e destaques visuais; manter orientação falada em cada etapa das lições sempre.
+
 - [x] Criar 10 módulos progressivos com 60 lições e 360 expressões reais, priorizando inglês americano nos áudios e expressões.
 - [x] Acrescentar contexto de uso às lições e melhorar a apresentação da trilha.
 - [x] Adaptar exames aos módulos maiores, mantendo desbloqueio, recuperação e 80% de acerto.

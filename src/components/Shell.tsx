@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { Home, MessageCircle, Gamepad2, Package, Settings } from "lucide-react";
 import type { ReactNode } from "react";
+import { FirstVisitGuide } from "@/components/FirstVisitGuide";
 
 export function Shell({ children, nav = true }: { children: ReactNode; nav?: boolean }) {
   const item = "flex flex-col items-center gap-0.5 text-xs font-semibold text-muted-foreground [&.active]:text-primary";
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col bg-background">
-      <main className="flex flex-1 flex-col px-5 pb-24 pt-6">{children}</main>
+      <main className="flex flex-1 flex-col px-5 pb-24 pt-6"><FirstVisitGuide />{children}</main>
       {nav && (
         <nav className="fixed inset-x-0 bottom-0 mx-auto flex max-w-md justify-around border-t border-border bg-card/95 py-3 backdrop-blur">
           <Link to="/" className={item} activeOptions={{ exact: true }}><Home className="h-6 w-6" />Início</Link>

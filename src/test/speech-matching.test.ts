@@ -73,10 +73,12 @@ describe("continuous listening alternatives", () => {
 describe("listening without internet", () => {
   it("reports offline instead of pretending it heard nothing", async () => {
     const { listen } = await import("@/lib/speech");
+    vi.stubGlobal("SpeechRecognition", class {});
     const spy = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     let err = "";
     expect(await listen("en-US", { onError: (e) => { err = e; } }).promise).toEqual([]);
     expect(err).toBe("offline");
     spy.mockRestore();
+    vi.unstubAllGlobals();
   });
 });

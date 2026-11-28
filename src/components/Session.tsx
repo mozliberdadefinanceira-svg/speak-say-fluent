@@ -3,7 +3,7 @@ import { PhoneticDiagnosis } from "@/components/PhoneticDiagnosis";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Volume2, Snail, HelpCircle, Check, X, Keyboard, ArrowRight, Star } from "lucide-react";
 import { type Word, ptOf, ptAnswers, enAnswers, helpOptions, shuffle, ALL_WORDS } from "@/lib/content";
-import { speak, matchKind, recognitionSupported, speechLang, tone, sfx } from "@/lib/speech";
+import { speak, speakSequence, speechRevision, matchKind, recognitionSupported, speechLang, tone, sfx } from "@/lib/speech";
 import { useVoiceCapture } from "@/hooks/use-voice-capture";
 import { VoiceLive } from "@/components/VoiceLive";
 import { VoiceMirror } from "@/components/VoiceMirror";
@@ -13,6 +13,9 @@ import { useProgress, addSpoken, recordAnswer, statusOf, isFocused, toggleFocus 
 import { PronunciationGuide } from "@/components/PronunciationGuide";
 import { WordVisual } from "@/components/WordVisual";
 import { Mentor } from "@/components/Mentor";
+import { Button } from "@/components/ui/button";
+import { AudioInstruction } from "@/components/AudioInstruction";
+import { lessonInstruction, guidanceVoiceOn } from "@/lib/guidance";
 
 export type StepType = "sayEn" | "sayPt" | "listen" | "inverted";
 export type Step = { type: StepType; word: Word; key: number };
@@ -101,11 +104,11 @@ export function MicButton({ lang, onResult, disabled, answer, practice }: { lang
   );
 }
 
-function AudioBtns({ text }: { text: string }) {
+function AudioBtns({ text, lang }: { text: string; lang: string }) {
   return (
     <div className="flex justify-center gap-3">
-      <button onClick={() => speak(text)} className="flex items-center gap-2 rounded-2xl bg-secondary px-4 py-2 font-semibold text-secondary-foreground"><Volume2 className="h-5 w-5" />Ouvir</button>
-      <button onClick={() => speak(text, { slow: true })} className="flex items-center gap-2 rounded-2xl bg-secondary px-4 py-2 font-semibold text-secondary-foreground"><Snail className="h-5 w-5" />Lento</button>
+      <Button variant="secondary" onClick={() => speak(text, { lang })} className="rounded-2xl font-semibold"><Volume2 className="h-5 w-5" />Ouvir</Button>
+      <Button variant="secondary" onClick={() => speak(text, { slow: true, lang })} className="rounded-2xl font-semibold"><Snail className="h-5 w-5" />Lento</Button>
     </div>
   );
 }
@@ -134,8 +137,28 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
 
   useEffect(() => {
     setHelp(null); setPicked(null); setLeft(timer ?? 0); setMiss(null); setConfirm(null);
-    if (s && (s.type === "sayEn" || s.type === "sayPt" || s.type === "listen")) setTimeout(() => speak(s.word.en), 250);
-  }, [i, s?.key]);
+    if (!s) return;
+    let stop: (() => void) | undefined;
+    const revision = speechRevision();
+    const audio = setTimeout(() => {
+      if (speechRevision() !== revision) return;
+      if (s.type === "sayPt") {
+        speak(guidanceVoiceOn(p) ? `Significa: ${ptOf(s.word, loc)}. Agora fala em português.` : ptOf(s.word, loc), { lang: speechLang("pt", loc) });
+      } else if (guidanceVoiceOn(p)) {
+        stop = speakSequence(lessonInstruction(s.type, s.word, loc));
+      } else if (s.type !== "inverted") {
+        speak(s.word.en);
+      }
+    }, 250);
+    return () => { clearTimeout(audio); stop?.(); };
+  }, [i, s?.key, loc, p.guidanceVoice]);
+
+  useEffect(() => {
+    if (!s || !guidanceVoiceOn(p) || (!fb && miss === null)) return;
+    const text = fb ? (fb.ok ? (s.type === "sayEn" ? "Muito bem! Agora toca em Agora o significado para aprender em português." : "Muito bem! Toca em Continuar para o próximo passo.") : (s.type === "sayEn" || s.type === "sayPt" ? "Vamos tentar com calma. Toca em Tentar de novo e responde no idioma indicado." : "Agora já sabes a resposta. Toca em Continuar.")) : "Vamos tentar outra vez. Toca no microfone; se precisares, toca em Ajuda.";
+    const stop = speakSequence([{ text, lang: speechLang("pt", loc) }]);
+    return stop;
+  }, [fb, miss, s?.key, loc, p.guidanceVoice]);
 
   useEffect(() => {
     if (!timer || fb || !s) return;
@@ -243,6 +266,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
       </div>
 
       <Mentor key={`${s.key}-${combo}`} celebrating={!!fb?.ok} message={fb?.ok ? (combo >= 3 ? "Que ritmo! A tua confiança está a crescer." : "Conseguiste! Cada palavra é uma conquista.") : fb || miss !== null ? "Respira. Estou contigo — vamos tentar com calma." : "Um passo de cada vez. Confio em ti!"} />
+      {!fb && <AudioInstruction auto={false} text={lessonInstruction(s.type, s.word, loc).map((part) => part.text).join(" ")} onPlay={() => speakSequence(lessonInstruction(s.type, s.word, loc))} />}
       <p className="text-center text-sm font-bold uppercase tracking-wider text-muted-foreground">{prompt}</p>
       <div className="my-5 flex flex-col items-center gap-3 text-center">
         {s.type === "sayEn" && (
@@ -278,7 +302,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
               <p className="font-semibold text-muted-foreground">Agora diz o significado:</p>
               <h2 className={`mt-1 font-display font-bold leading-tight text-primary ${pt.length > 34 ? "text-3xl" : "text-4xl"}`}>{pt}</h2>
             </div>
-            <AudioBtns text={s.word.en} />
+            <AudioBtns text={pt} lang={speechLang("pt", loc)} />
           </>
         )}
 

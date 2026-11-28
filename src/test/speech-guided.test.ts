@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { speakGuided } from "@/lib/speech";
+import { speak, speakGuided, speakSequence, cancelSpeech } from "@/lib/speech";
 
 class FakeUtterance {
   text: string;
@@ -31,6 +31,30 @@ afterEach(() => {
 });
 
 describe("guided audio playback", () => {
+  it("orders Portuguese instructions and American English without overlapping", () => {
+    speakSequence([{ text: "Ouve em inglês.", lang: "pt-PT" }, { text: "Hello", lang: "en-US" }, { text: "Agora fala em inglês.", lang: "pt-PT" }]);
+    expect(spoken.map((audio) => audio.lang)).toEqual(["pt-PT"]);
+    spoken[0]?.onend?.();
+    expect(spoken.map((audio) => audio.lang)).toEqual(["pt-PT", "en-US"]);
+    spoken[1]?.onend?.();
+    expect(spoken.map((audio) => audio.lang)).toEqual(["pt-PT", "en-US", "pt-PT"]);
+  });
+  it("does not resume instructions after the microphone cancels playback", () => {
+    speakSequence([{ text: "Ouve.", lang: "pt-BR" }, { text: "Hello", lang: "en-US" }]);
+    cancelSpeech();
+    spoken[0]?.onend?.();
+    expect(spoken).toHaveLength(1);
+  });
+  it.each(["pt-PT", "pt-BR"])("prefers the requested Portuguese voice %s", (lang) => {
+    const voices = [{ lang: "pt-BR" }, { lang: "pt-PT" }];
+    vi.stubGlobal("speechSynthesis", {
+      cancel: vi.fn(), resume: vi.fn(), getVoices: () => voices,
+      speak: (utterance: FakeUtterance) => spoken.push(utterance),
+    });
+    speak("Olá", { lang });
+    expect(spoken[0]?.lang).toBe(lang);
+    expect(spoken[0]?.voice).toEqual({ lang });
+  });
   it("starts paused audio immediately and highlights every word in sequence", () => {
     const highlighted: number[] = [];
     const onEnd = vi.fn();

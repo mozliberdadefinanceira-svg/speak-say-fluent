@@ -3,6 +3,8 @@ import { Shell } from "@/components/Shell";
 import { MicCheck } from "@/components/MicCheck";
 import { T, type Locale } from "@/lib/content";
 import { useProgress, update, DEFAULT } from "@/lib/progress";
+import { Button } from "@/components/ui/button";
+import { guidanceVoiceOn } from "@/lib/guidance";
 
 export const Route = createFileRoute("/definicoes")({
   head: () => ({ meta: [
@@ -37,6 +39,10 @@ function Settings() {
         <span className="text-sm text-muted-foreground">{p.mentorVoice !== false ? "Ativada" : "Silenciada"}</span>
       </button>
       <p className="mt-1 text-xs text-muted-foreground">Só afeta as falas do mascote; os áudios das lições continuam.</p>
+      <h2 className="mb-2 mt-8 font-bold">Voz das instruções</h2>
+      <Button variant="outline" role="switch" aria-label="Voz das instruções" aria-checked={guidanceVoiceOn(p)} className="h-auto w-full justify-between whitespace-normal py-4 text-left" onClick={() => update((q) => ({ ...q, guidanceVoice: !guidanceVoiceOn(q) }))}>
+        <span>Orientação falada em português</span><span>{guidanceVoiceOn(p) ? "Ativada" : "Silenciada"}</span>
+      </Button>
       <MicCheck lang="en-US" />
       <div className="mt-8 rounded-2xl bg-secondary p-4">
         <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Inglês da trilha</p>
