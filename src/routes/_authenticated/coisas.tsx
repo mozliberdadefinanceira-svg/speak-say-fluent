@@ -14,7 +14,7 @@ import { pronunciationGuide } from "@/lib/pronunciation";
 import { addPersonalItem, createPersonalItem, removePersonalItem, translateObjectName, usePersonalItems } from "@/lib/personal";
 import { AudioInstruction } from "@/components/AudioInstruction";
 
-export const Route = createFileRoute("/coisas")({
+export const Route = createFileRoute("/_authenticated/coisas")({
   head: () => ({ meta: [
     { title: "Minhas Coisas — NanoLingo" },
     { name: "description", content: "Fotografa os teus objetos, aprende os nomes em inglês americano e pratica com voz e pronúncia guiada." },

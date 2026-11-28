@@ -8,7 +8,7 @@ import { getPersonalItems } from "@/lib/personal";
 import { reviewIds, useProgress } from "@/lib/progress";
 import { Mentor } from "@/components/Mentor";
 
-export const Route = createFileRoute("/revisao")({
+export const Route = createFileRoute("/_authenticated/revisao")({
   head: () => ({ meta: [
     { title: "Limpar erros — NanoLingo" },
     { name: "description", content: "Revisão rápida por voz das expressões que precisam de mais prática." },

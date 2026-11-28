@@ -8,7 +8,7 @@ import { useProgress } from "@/lib/progress";
 import { pronunciationGuide } from "@/lib/pronunciation";
 import { speak } from "@/lib/speech";
 
-export const Route = createFileRoute("/resumo/$level")({
+export const Route = createFileRoute("/_authenticated/resumo/$level")({
   head: ({ params }) => ({ meta: [
     { title: `Resumo da etapa ${params.level} — NanoLingo` },
     { name: "description", content: "Guia prático de revisão: todas as expressões da classe com áudio, tradução e pronúncia." },

@@ -19,7 +19,7 @@ import { VoiceCapsule } from "@/components/VoiceCapsule";
 import { AudioInstruction } from "@/components/AudioInstruction";
 import { guidanceVoiceOn } from "@/lib/guidance";
 
-export const Route = createFileRoute("/dialogo/$id")({
+export const Route = createFileRoute("/_authenticated/dialogo/$id")({
   loader: ({ params }) => { const s = scenarioById(params.id); if (!s) throw notFound(); return { title: s.title }; },
   head: ({ loaderData }) => ({ meta: [
     { title: `${loaderData?.title ?? "Diálogo"} — Modo Diálogo NanoLingo` },

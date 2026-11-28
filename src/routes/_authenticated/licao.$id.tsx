@@ -13,7 +13,7 @@ import { focusWords, injectFocus } from "@/lib/focus";
 
 const topicById = (id: string) => LEVELS.flatMap((level) => level.topics).find((topic) => topic.id === id);
 
-export const Route = createFileRoute("/licao/$id")({
+export const Route = createFileRoute("/_authenticated/licao/$id")({
   head: ({ params }) => {
     const topic = topicById(params.id);
     const title = topic ? topicLabel(topic) : "Tema";

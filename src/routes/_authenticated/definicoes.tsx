@@ -1,4 +1,8 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { countryOf } from "@/lib/account";
+import { flushAndForget } from "@/lib/cloud-sync";
 import { Shell } from "@/components/Shell";
 import { MicCheck } from "@/components/MicCheck";
 import { T, type Locale } from "@/lib/content";
@@ -6,7 +10,7 @@ import { useProgress, update, DEFAULT } from "@/lib/progress";
 import { Button } from "@/components/ui/button";
 import { guidanceVoiceOn } from "@/lib/guidance";
 
-export const Route = createFileRoute("/definicoes")({
+export const Route = createFileRoute("/_authenticated/definicoes")({
   head: () => ({ meta: [
     { title: "Definições — NanoLingo" },
     { name: "description", content: "Escolhe Português de Moçambique ou do Brasil e gere o teu progresso." },
@@ -18,11 +22,40 @@ export const Route = createFileRoute("/definicoes")({
   component: Settings,
 });
 
+function Account() {
+  const nav = useNavigate();
+  const [me, setMe] = useState<{ name: string; country: string; contact: string } | null>(null);
+  useEffect(() => { void (async () => {
+    const { data } = await supabase.auth.getSession();
+    const u = data.session?.user; if (!u) return;
+    const { data: prof } = await supabase.from("profiles").select("name, country, contact_method").eq("id", u.id).maybeSingle();
+    const email = u.email ?? "";
+    setMe({ name: prof?.name ?? "", country: prof?.country ?? "MZ", contact: prof?.contact_method === "phone" || email.endsWith("@telefone.nanolingo.app") ? "+" + email.split("@")[0] : email });
+  })(); }, []);
+  async function signOut() {
+    if (!confirm("Sair da conta neste aparelho?")) return;
+    await flushAndForget();
+    await supabase.auth.signOut();
+    await nav({ to: "/auth", replace: true });
+  }
+  const c = me ? countryOf(me.country) : null;
+  return (
+    <section className="mb-8 rounded-2xl border-2 border-border bg-card p-4">
+      <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">A minha conta</p>
+      <p className="mt-1 font-display text-xl font-bold">{me?.name || "…"}</p>
+      <p className="text-sm text-muted-foreground">{c ? `${c.flag} ${c.name} · ${me?.contact}` : ""}</p>
+      <p className="mt-2 text-xs text-muted-foreground">☁️ O teu progresso é guardado na nuvem e volta quando entrares noutro aparelho.</p>
+      <button onClick={() => void signOut()} className="mt-3 text-sm font-bold text-destructive">Sair da conta</button>
+    </section>
+  );
+}
+
 function Settings() {
   const p = useProgress();
   return (
     <Shell>
       <h1 className="mb-6 font-display text-3xl font-bold">Definições</h1>
+      <Account />
       <h2 className="mb-2 font-bold">Idioma de apoio</h2>
       <div className="space-y-2">
         {(["mz", "br"] as Locale[]).map((l) => (
@@ -50,7 +83,7 @@ function Settings() {
         <p className="mt-1 font-bold">🇺🇸 Inglês americano</p>
         <p className="text-sm text-muted-foreground">Áudios e expressões priorizam o inglês dos Estados Unidos.</p>
       </div>
-      <p className="mt-6 text-sm text-muted-foreground">O teu progresso fica guardado só neste dispositivo.</p>
+      <p className="mt-6 text-sm text-muted-foreground">O teu progresso fica neste aparelho e na tua conta na nuvem.</p>
       <button onClick={() => confirm("Apagar todo o progresso?") && update(() => ({ ...DEFAULT, locale: p.locale }))}
         className="mt-3 rounded-2xl border-2 border-destructive px-4 py-3 font-bold text-destructive">Recomeçar do zero</button>
     </Shell>

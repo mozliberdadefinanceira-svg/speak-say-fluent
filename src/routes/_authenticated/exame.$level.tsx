@@ -8,7 +8,7 @@ import { update, useProgress, levelUnlocked, statusOf, PASS_RATE, checkpointDone
 import { focusWords, injectFocus, resolveWord } from "@/lib/focus";
 import type { Word } from "@/lib/content";
 
-export const Route = createFileRoute("/exame/$level")({
+export const Route = createFileRoute("/_authenticated/exame/$level")({
   head: ({ params }) => ({ meta: [
     { title: `Exame da etapa ${params.level} — NanoLingo` },
     { name: "description", content: "Exame final contra o cronómetro, sem ajuda, para abrir o próxima etapa." },

@@ -8,7 +8,7 @@ import { AudioInstruction } from "@/components/AudioInstruction";
 import { Button } from "@/components/ui/button";
 import { capsuleKey, deleteAllVoiceTakes, listVoiceTakes, type VoiceTake } from "@/lib/voice-capsules";
 
-export const Route = createFileRoute("/voz")({
+export const Route = createFileRoute("/_authenticated/voz")({
   head: () => ({ meta: [
     { title: "Cápsula da Minha Voz — NanoLingo" },
     { name: "description", content: "Ouve a tua primeira tentativa e a voz de agora, com gravações privadas guardadas só no teu aparelho." },

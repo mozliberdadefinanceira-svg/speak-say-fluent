@@ -1,4 +1,5 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { signedInUserId } from "@/lib/cloud-sync";
 import { formatSpoken } from "@/lib/warmth";
 import { useEffect, useState } from "react";
 import { ChevronDown, Flame, Lock, Play, RotateCcw, Trophy, Volume2, X } from "lucide-react";
@@ -23,6 +24,10 @@ export const Route = createFileRoute("/")({
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ] }),
+  ssr: false,
+  beforeLoad: async () => {
+    if (!(await signedInUserId())) throw redirect({ to: "/auth" });
+  },
   component: Home,
 });
 

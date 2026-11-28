@@ -4,7 +4,7 @@ import { Shell } from "@/components/Shell";
 import { SCENARIOS } from "@/lib/dialogs";
 import { useProgress } from "@/lib/progress";
 
-export const Route = createFileRoute("/dialogos")({
+export const Route = createFileRoute("/_authenticated/dialogos")({
   head: () => ({ meta: [
     { title: "Modo Diálogo — NanoLingo" },
     { name: "description", content: "Conversas guiadas por voz em inglês americano: café, hotel, aeroporto e direções." },

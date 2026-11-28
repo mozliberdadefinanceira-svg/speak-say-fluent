@@ -18,7 +18,7 @@ import { GAME_GUIDES, guideSeen } from "@/lib/guidance";
 import { useGameRewards } from "@/components/RewardChest";
 import { mentorEmotion } from "@/lib/mentor-reactions";
 
-export const Route = createFileRoute("/jogos")({
+export const Route = createFileRoute("/_authenticated/jogos")({
   head: () => ({ meta: [
     { title: "Minijogos — NanoLingo" },
     { name: "description", content: "Quick Choice falado e Construtor de Frases para fixar o inglês." },

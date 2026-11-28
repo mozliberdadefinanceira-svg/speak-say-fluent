@@ -41,6 +41,8 @@ export function update(fn: (p: Progress) => Progress) {
   localStorage.setItem(KEY, JSON.stringify(cache));
   subs.forEach((s) => s());
 }
+export const subscribeProgress = (cb: () => void) => { subs.add(cb); return () => { subs.delete(cb); }; };
+export const replaceProgress = (p: Progress) => update(() => p);
 export function useProgress() {
   return useSyncExternalStore((cb) => { subs.add(cb); return () => subs.delete(cb); }, read, () => DEFAULT);
 }

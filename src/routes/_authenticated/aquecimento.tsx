@@ -7,7 +7,7 @@ import { focusWords, injectFocus } from "@/lib/focus";
 import { readProgress as read } from "@/lib/progress";
 import { dailyPersonalItems, finishWarmup, getPersonalItems } from "@/lib/personal";
 
-export const Route = createFileRoute("/aquecimento")({
+export const Route = createFileRoute("/_authenticated/aquecimento")({
   head: () => ({ meta: [
     { title: "Aquecimento do Dia — NanoLingo" },
     { name: "description", content: "Um minuto para aprender e repetir os teus objetos pessoais em inglês americano." },

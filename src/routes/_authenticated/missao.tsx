@@ -12,7 +12,7 @@ import { almost } from "@/lib/warmth";
 import { AudioInstruction } from "@/components/AudioInstruction";
 import { guidanceVoiceOn } from "@/lib/guidance";
 
-export const Route = createFileRoute("/missao")({
+export const Route = createFileRoute("/_authenticated/missao")({
   head: () => ({ meta: [
     { title: "Primeira missão — NanoLingo" },
     { name: "description", content: "Em 90 segundos, pede um café em inglês com a tua voz e conquista a primeira vitória." },

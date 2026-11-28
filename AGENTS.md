@@ -42,3 +42,6 @@ use the editor.
 - Acquire the shared microphone lease for both recognition and MediaRecorder, releasing after hardware stops, so capsules cannot steal the microphone from an exercise.
 - Keep game rewards in the existing device-local progress collection, claiming each run achievement once and merging collectible vocabulary through bookWords; pause timed games while a reward chest is open.
 - Render affective reactions through Mentor and shared mentor-reactions rules without replacing official mascot artwork or interrupting step audio.
+- Accounts use Cloud email/password auth: phone sign-ups use the derived address from `phoneLogin` (country dial code + number) and every password goes through `authPassword`, so any password works and phone accounts need no SMS; auto-confirm is on because sign-up must enter the app immediately.
+- Signed-in pages live under `src/routes/_authenticated/` (index.tsx keeps its own ssr:false gate); gates use `signedInUserId`, which trusts the saved session when offline so the offline app keeps opening.
+- Progress stays in the local store and syncs through `cloud-sync.ts` to `user_progress` (one jsonb row per user), merged with `mergeProgress` so nothing learned on any device is lost; sign-out pushes then clears local progress.

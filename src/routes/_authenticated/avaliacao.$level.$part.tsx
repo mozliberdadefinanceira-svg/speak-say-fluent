@@ -8,7 +8,7 @@ import { checkpointTopics, checkpointUnlocked, markCheckpoint, scheduleReview, u
 import { focusWords, injectFocus, resolveWord } from "@/lib/focus";
 import type { Word } from "@/lib/content";
 
-export const Route = createFileRoute("/avaliacao/$level/$part")({
+export const Route = createFileRoute("/_authenticated/avaliacao/$level/$part")({
   head: ({ params }) => {
     const title = `${params.part === "meio" ? "Avaliação intermédia" : "Avaliação final"} — NanoLingo`;
     return { meta: [
