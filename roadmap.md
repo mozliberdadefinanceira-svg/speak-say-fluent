@@ -48,7 +48,7 @@
 - [x] Registar acessos na nuvem sem alterar a sincronização do progresso.
 - [x] Validar regras, segurança e fluxo do painel: 184 testes, liberação/revogação persistente e proteção contra promoção própria.
 - [x] Manter acesso liberado apenas como marcação, sem bloquear prática gratuita.
-- [ ] Designar mozliberdadefinanceira@gmail.com como administrador — conta ainda não cadastrada; aguarda o utilizador criar a conta.
+- [x] Designar mozliberdadefinanceira@gmail.com como administrador — conta confirmada e papel admin atribuído em user_roles.
 
 ## Ducma008x
 - [x] Isolar progresso, objetos e cápsulas por conta e limpar dados no logout.
