@@ -1,5 +1,9 @@
 # NanoLingo — expansão da trilha
 
+- [x] Destacar a escolha do país antes do cadastro, com bandeiras e avanço para o formulário.
+- [x] Fixar bandeira/prefixo no celular e limitar os dígitos pelo país, com testes.
+- [x] Confirmar no acesso e no fluxo real que o progresso continua sincronizado na nuvem.
+
 - [x] Cápsula local da própria voz, comparação antes/depois e gestão das gravações.
 - [x] Reações afetivas e animadas do NanoLingo nas lições e jogos.
 - [x] Baús surpresa por vitória, combo e recorde, com coleção no Livro B2.

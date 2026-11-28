@@ -1,16 +1,16 @@
 import type { Locale } from "./content";
 import type { Progress, WordStat } from "./progress";
 
-export type Country = { code: string; name: string; flag: string; dial: string; locale: Locale };
+export type Country = { code: string; name: string; flag: string; dial: string; locale: Locale; phoneLengths: readonly number[] };
 export const COUNTRIES: Country[] = [
-  { code: "MZ", name: "Moçambique", flag: "🇲🇿", dial: "258", locale: "mz" },
-  { code: "AO", name: "Angola", flag: "🇦🇴", dial: "244", locale: "mz" },
-  { code: "PT", name: "Portugal", flag: "🇵🇹", dial: "351", locale: "mz" },
-  { code: "BR", name: "Brasil", flag: "🇧🇷", dial: "55", locale: "br" },
-  { code: "CV", name: "Cabo Verde", flag: "🇨🇻", dial: "238", locale: "mz" },
-  { code: "GW", name: "Guiné-Bissau", flag: "🇬🇼", dial: "245", locale: "mz" },
-  { code: "ST", name: "São Tomé e Príncipe", flag: "🇸🇹", dial: "239", locale: "mz" },
-  { code: "TL", name: "Timor-Leste", flag: "🇹🇱", dial: "670", locale: "mz" },
+  { code: "MZ", name: "Moçambique", flag: "🇲🇿", dial: "258", locale: "mz", phoneLengths: [9] },
+  { code: "AO", name: "Angola", flag: "🇦🇴", dial: "244", locale: "mz", phoneLengths: [9] },
+  { code: "PT", name: "Portugal", flag: "🇵🇹", dial: "351", locale: "mz", phoneLengths: [9] },
+  { code: "BR", name: "Brasil", flag: "🇧🇷", dial: "55", locale: "br", phoneLengths: [10, 11] },
+  { code: "CV", name: "Cabo Verde", flag: "🇨🇻", dial: "238", locale: "mz", phoneLengths: [7] },
+  { code: "GW", name: "Guiné-Bissau", flag: "🇬🇼", dial: "245", locale: "mz", phoneLengths: [9] },
+  { code: "ST", name: "São Tomé e Príncipe", flag: "🇸🇹", dial: "239", locale: "mz", phoneLengths: [7] },
+  { code: "TL", name: "Timor-Leste", flag: "🇹🇱", dial: "670", locale: "mz", phoneLengths: [7, 8] },
 ];
 export const countryOf = (code: string) => COUNTRIES.find((c) => c.code === code) ?? COUNTRIES[0]!;
 
@@ -24,7 +24,19 @@ export function phoneDigits(input: string, dial: string) {
 }
 /** Phone accounts sign in with a fixed internal address derived from the number. */
 export const phoneLogin = (input: string, dial: string) => `${phoneDigits(input, dial)}@telefone.nanolingo.app`;
-export const validPhone = (input: string, dial: string) => { const d = phoneDigits(input, dial); return d.length >= 8 && d.length <= 15; };
+export const maxPhoneDigits = (country: Country) => Math.max(...country.phoneLengths);
+/** Keep only national digits, accept a pasted international prefix, and hard-stop at the country's limit. */
+export function limitNationalPhone(input: string, country: Country) {
+  const raw = input.trim();
+  const digits = raw.replace(/\D/g, "");
+  const withoutInternationalPrefix = raw.startsWith("+") && digits.startsWith(country.dial)
+    ? digits.slice(country.dial.length)
+    : raw.startsWith("00") && digits.startsWith(`00${country.dial}`)
+      ? digits.slice(country.dial.length + 2)
+      : digits;
+  return withoutInternationalPrefix.slice(0, maxPhoneDigits(country));
+}
+export const validPhone = (input: string, country: Country) => country.phoneLengths.includes(input.replace(/\D/g, "").length);
 export const validEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 /** Any password the person types is accepted; this prefix only satisfies the sign-in service's minimum length. */
 export const authPassword = (password: string) => `nanolingo:${password}`;
