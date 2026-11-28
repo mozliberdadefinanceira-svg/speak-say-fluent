@@ -10,6 +10,9 @@ import { pronunciationGuide } from "@/lib/pronunciation";
 import { explanations } from "@/lib/explain";
 import { cn } from "@/lib/utils";
 import { AudioInstruction } from "@/components/AudioInstruction";
+import { Link } from "@tanstack/react-router";
+import { RewardCollection } from "@/components/RewardCollection";
+import { reactionLine, type MentorEmotion } from "@/lib/mentor-reactions";
 
 type Crop = keyof typeof MASCOT_ASSETS;
 
@@ -19,7 +22,7 @@ export function Mascot({ crop = "full", celebrating = false, className }: { crop
 }
 
 /** All mascot surfaces open the same local notebook without interrupting the lesson. */
-export function Mentor({ welcome = false, message, celebrating = false, crop = "avatar", say }: { welcome?: boolean; message?: string; celebrating?: boolean; crop?: Crop; say?: string }) {
+export function Mentor({ welcome = false, message, celebrating = false, crop = "avatar", say, emotion = "ready", reactionSeed = 0 }: { welcome?: boolean; message?: string; celebrating?: boolean; crop?: Crop; say?: string; emotion?: MentorEmotion; reactionSeed?: number }) {
   const p = useProgress();
   const [seed, setSeed] = useState(0);
   useEffect(() => { setSeed(Math.floor(Date.now() / 1000)); }, []);
@@ -44,7 +47,7 @@ export function Mentor({ welcome = false, message, celebrating = false, crop = "
     return () => { clearTimeout(timer); window.removeEventListener("pointerdown", begin); stop?.(); };
   }, [spokenLine, voice, lang]);
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<"words" | "notes" | "rules">("words");
+  const [tab, setTab] = useState<"words" | "notes" | "rules" | "rewards">("words");
   const [query, setQuery] = useState("");
   const [note, setNote] = useState("");
   const [saved, setSaved] = useState(false);
@@ -53,11 +56,11 @@ export function Mentor({ welcome = false, message, celebrating = false, crop = "
   const rules = [...new Set(words.flatMap((w) => explanations(w.en)))];
 
   return <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (value) { setNote(p.mentorNote ?? ""); setSaved(false); if (voice) speak(book.pt, { lang }); } }}>
-    <div className={cn("flex items-center", welcome ? "mb-6 gap-3 py-2" : "gap-2 py-1")}>
+    <div data-mentor-emotion={emotion} className={cn("flex items-center", welcome ? "mb-6 gap-3 py-2" : "gap-2 py-1")}>
       <DialogTrigger asChild>
         <Button variant="ghost" title="Abrir o livro B2" aria-label="Abrir o livro B2 do NanoLingo"
           className={cn("h-auto shrink-0 p-0 hover:bg-transparent", welcome ? "w-32 sm:w-40" : crop === "full" ? "w-36" : "w-16")}>
-          <Mascot crop={welcome ? "half" : crop} celebrating={celebrating} className="w-full" />
+          <span className={`relative block mentor-reaction-${emotion}`}><Mascot crop={welcome ? "half" : crop} celebrating={celebrating || emotion === "first" || emotion === "combo"} className="w-full" />{emotion !== "ready" && <span className="mentor-affection absolute right-0 top-0 text-xl" aria-hidden="true">{emotion === "support" ? "💚" : emotion === "combo" ? "🔥" : emotion === "first" ? "🙌" : "✨"}</span>}</span>
         </Button>
       </DialogTrigger>
       <div className="min-w-0 flex-1">
@@ -71,7 +74,7 @@ export function Mentor({ welcome = false, message, celebrating = false, crop = "
           </div>
           <DialogTrigger asChild><Button variant="link" size="sm" className="mt-1 px-0"><BookOpen /> Meu livro B2</Button></DialogTrigger>
         </> : <>
-          {message && <p className="text-sm font-semibold text-muted-foreground">{message}</p>}
+          {(message || emotion !== "ready") && <p aria-live="polite" className={cn("text-sm font-semibold", emotion === "support" ? "text-primary" : "text-muted-foreground")}>{message ?? reactionLine(emotion, reactionSeed)}</p>}
           <DialogTrigger asChild><Button variant="link" size="sm" className="px-0"><BookOpen /> Livro B2</Button></DialogTrigger>
         </>}
       </div>
@@ -81,9 +84,9 @@ export function Mentor({ welcome = false, message, celebrating = false, crop = "
         <Mascot crop="avatar" className="w-16 shrink-0" />
         <div><DialogTitle className="font-display text-2xl">Meu livro B2</DialogTitle><DialogDescription>{book.pt}</DialogDescription></div>
       </div>
-      <AudioInstruction firstVisitKey={`notebook:${tab}`} text={tab === "words" ? "Este é o teu livro. Procura uma expressão ou toca no altifalante para ouvir inglês. O caracol lê devagar. Toca em Notas para escrever as tuas descobertas." : tab === "notes" ? "Escreve a tua descoberta no caderno e toca em Guardar notas." : "Lê as explicações destas expressões. Podes voltar às palavras ou às tuas notas nos botões acima."} />
-      <div role="tablist" aria-label="Secções do livro" className="grid grid-cols-3 gap-1 border-b border-border pb-2">
-        {([['words', 'Palavras'], ['notes', 'Notas'], ['rules', 'Regras']] as const).map(([id, label]) =>
+      <AudioInstruction firstVisitKey={`notebook:${tab}`} text={tab === "words" ? "Este é o teu livro. Procura uma expressão ou toca no altifalante para ouvir inglês. O caracol lê devagar. Toca em Notas para escrever as tuas descobertas." : tab === "notes" ? "Escreve a tua descoberta no caderno e toca em Guardar notas." : tab === "rewards" ? "Estes são os teus tesouros dos jogos. Os títulos são conquistas tuas. Toca no altifalante para ouvir uma expressão em inglês." : "Lê as explicações destas expressões. Podes voltar às palavras ou às tuas notas nos botões acima."} />
+      <div role="tablist" aria-label="Secções do livro" className="grid grid-cols-2 gap-1 border-b border-border pb-2 sm:grid-cols-4">
+        {([['words', 'Palavras'], ['notes', 'Notas'], ['rules', 'Regras'], ['rewards', 'Tesouros']] as const).map(([id, label]) =>
           <Button key={id} role="tab" aria-selected={tab === id} aria-controls={`book-${id}`} id={`tab-${id}`} variant={tab === id ? "secondary" : "ghost"} onClick={() => setTab(id)}>{label}</Button>)}
       </div>
       <div role="tabpanel" id={`book-${tab}`} aria-labelledby={`tab-${tab}`}>
@@ -104,7 +107,9 @@ export function Mentor({ welcome = false, message, celebrating = false, crop = "
           {saved && <p role="status" className="flex items-center gap-1 text-sm text-success"><Check className="h-4 w-4" /> Notas guardadas neste dispositivo.</p>}
         </div>}
         {tab === "rules" && <div className="space-y-4">{rules.map((rule) => <p key={rule} className="border-l-2 border-primary pl-3 text-sm leading-relaxed">{rule}</p>)}{!rules.length && <p className="text-sm text-muted-foreground">Cada expressão praticada traz novas descobertas. Continua — estou contigo!</p>}</div>}
+        {tab === "rewards" && <RewardCollection />}
       </div>
+      <Link to="/voz" className="border-t border-border pt-3 text-sm font-bold text-primary" onClick={() => setOpen(false)}>🎙️ Cápsula da Minha Voz · antes e depois</Link>
     </DialogContent>
   </Dialog>;
 }

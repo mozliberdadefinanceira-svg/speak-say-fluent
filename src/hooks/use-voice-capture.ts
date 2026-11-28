@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { listen, fallbackLang, cancelSpeech, LISTEN_MESSAGES, type ListenError } from "@/lib/speech";
 import { clearRecording } from "@/lib/mirror";
 import { addSpoken } from "@/lib/progress";
@@ -16,6 +16,7 @@ export function useVoiceCapture() {
   const [error, setError] = useState<ListenError | null>(null);
   const stopRef = useRef<() => void>(() => {});
   const userStopped = useRef(false);
+  useEffect(() => () => stopRef.current(), []);
 
   async function once(lang: string) {
     let err: ListenError | null = null;

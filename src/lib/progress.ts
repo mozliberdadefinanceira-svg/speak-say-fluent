@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { type Locale, LEVELS, levelWords } from "./content";
+import type { RewardCollection } from "./rewards";
 
 export type WordStat = { correct: number; wrong: number; streak: number; status: "green" | "yellow" | "red"; box?: number; due?: string };
 
@@ -22,6 +23,7 @@ export type Progress = {
   streakCelebrated?: number;
   guidanceVoice?: boolean;
   guidesSeen?: string[];
+  rewards?: RewardCollection;
 };
 
 const KEY = "nanolingo:v1";

@@ -1,4 +1,5 @@
 import { type Locale } from "./content";
+import { acquireMicrophone } from "./microphone";
 
 export function normalize(s: string, opts: { ignoreArticles?: boolean } = {}) {
   const normalized = s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -335,6 +336,11 @@ export function listen(lang: string, opts: ListenOpts = {}): { promise: Promise<
     opts.onError?.("unsupported");
     return { promise: Promise.resolve([]), stop: () => {} };
   }
+  const release = acquireMicrophone();
+  if (!release) {
+    opts.onError?.("audio-capture");
+    return { promise: Promise.resolve([]), stop: () => {} };
+  }
   const mobile = isMobileDevice();
   rec.lang = lang;
   rec.continuous = !mobile;
@@ -352,6 +358,7 @@ export function listen(lang: string, opts: ListenOpts = {}): { promise: Promise<
     let done = false;
     const finish = () => {
       if (done) return; done = true; clearTimeout(silence); clearTimeout(cap); opts.onSpeech?.(false);
+      release();
       const out = combineAlternatives(interim.length ? [...finals, interim] : finals);
       if (!out.length && lastErr) opts.onError?.(lastErr);
       else if (!out.length && !stopped) opts.onError?.("no-speech");
@@ -390,7 +397,7 @@ export function listen(lang: string, opts: ListenOpts = {}): { promise: Promise<
       finish();
     };
   });
-  try { rec.start(); } catch { lastErr = "other"; stop(); }
+  try { rec.start(); } catch { lastErr = "other"; stop(); release(); rec.onend(); }
   return { promise, stop };
 }
 

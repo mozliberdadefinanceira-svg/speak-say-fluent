@@ -3,6 +3,7 @@
  * the voice mirror. Only ever runs when speech recognition is NOT listening — sharing the mic with
  * recognition makes phones report "no-speech".
  */
+import { acquireMicrophone } from "./microphone";
 let lastUrl: string | null = null;
 const subs = new Set<() => void>();
 export const lastRecording = () => lastUrl;
@@ -15,21 +16,30 @@ export function clearRecording() {
 export const recorderSupported = () =>
   typeof window !== "undefined" && typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
 
-export type Recording = { ready: Promise<boolean>; stop: () => Promise<{ seconds: number; url: string | null }> };
+export type RecordedTake = { seconds: number; url: string | null; blob: Blob | null };
+export type Recording = { ready: Promise<boolean>; stop: () => Promise<RecordedTake> };
 
 export function startRecording(onLevel?: (level: number) => void): Recording {
-  const started = Date.now();
+  let started = Date.now();
+  const release = acquireMicrophone();
   let recorder: MediaRecorder | null = null;
   let stream: MediaStream | null = null;
   const chunks: Blob[] = [];
   let audio: AudioContext | null = null; let raf = 0;
+  let stopped: Promise<RecordedTake> | null = null;
+  const cleanup = () => {
+    cancelAnimationFrame(raf); void audio?.close().catch(() => {}); onLevel?.(0);
+    stream?.getTracks().forEach((t) => t.stop());
+    release?.();
+  };
   const ready = (async () => {
     try {
-      if (!recorderSupported()) return false;
+      if (!release || !recorderSupported()) { cleanup(); return false; }
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       recorder = new MediaRecorder(stream);
       recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
       recorder.start();
+      started = Date.now();
       if (onLevel && typeof AudioContext !== "undefined") {
         audio = new AudioContext(); const an = audio.createAnalyser(); an.fftSize = 256;
         audio.createMediaStreamSource(stream).connect(an);
@@ -38,24 +48,28 @@ export function startRecording(onLevel?: (level: number) => void): Recording {
         tick();
       }
       return true;
-    } catch { return false; /* mic busy or denied */ }
+    } catch { cleanup(); return false; /* mic busy or denied */ }
   })();
-  return {
-    ready,
-    stop: async () => {
+  const stop = (): Promise<RecordedTake> => {
+    if (stopped) return stopped;
+    stopped = (async () => {
       await ready;
       const seconds = Math.min(30, (Date.now() - started) / 1000);
-      if (recorder && recorder.state !== "inactive") {
-        await new Promise<void>((res) => { recorder!.onstop = () => res(); recorder!.stop(); });
+      let blob: Blob | null = null;
+      const current = recorder;
+      if (current && current.state !== "inactive") {
+        await new Promise<void>((res) => { current.onstop = () => res(); current.stop(); });
         if (chunks.length) {
           if (lastUrl) URL.revokeObjectURL(lastUrl);
-          lastUrl = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType }));
+          blob = new Blob(chunks, { type: current.mimeType });
+          lastUrl = URL.createObjectURL(blob);
           subs.forEach((s) => s());
         }
       }
-      cancelAnimationFrame(raf); void audio?.close().catch(() => {}); onLevel?.(0);
-      stream?.getTracks().forEach((t) => t.stop());
-      return { seconds, url: chunks.length ? lastUrl : null };
-    },
+      cleanup();
+      return { seconds, url: blob ? lastUrl : null, blob };
+    })();
+    return stopped;
   };
+  return { ready, stop };
 }

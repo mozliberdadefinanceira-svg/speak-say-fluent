@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Shell } from "@/components/Shell";
 import { MicCheck } from "@/components/MicCheck";
 import { T, type Locale } from "@/lib/content";
@@ -44,6 +44,7 @@ function Settings() {
         <span>Orientação falada em português</span><span>{guidanceVoiceOn(p) ? "Ativada" : "Silenciada"}</span>
       </Button>
       <MicCheck lang="en-US" />
+      <Link to="/voz" className="mt-6 block border-t border-border py-4 font-bold text-primary">🎙️ Cápsula da Minha Voz · antes e depois</Link>
       <div className="mt-8 rounded-2xl bg-secondary p-4">
         <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Inglês da trilha</p>
         <p className="mt-1 font-bold">🇺🇸 Inglês americano</p>

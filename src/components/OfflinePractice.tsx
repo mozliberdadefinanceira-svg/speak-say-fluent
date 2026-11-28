@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, Play, Volume2, Check, RotateCcw, X } from "lucide-react";
-import { startRecording, recorderSupported, type Recording } from "@/lib/mirror";
+import { startRecording, recorderSupported, type Recording, type RecordedTake } from "@/lib/mirror";
+import { SaveVoiceCapsule } from "@/components/VoiceCapsule";
 import { speak, cancelSpeech } from "@/lib/speech";
 import { addSpoken } from "@/lib/progress";
 
@@ -18,20 +19,23 @@ export function OfflinePractice({ text, lang, hidden = false, onDone }: Practice
   const [level, setLevel] = useState(0);
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [take, setTake] = useState<RecordedTake | null>(null);
   const rec = useRef<Recording | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const seconds = useRef(0);
+  const mounted = useRef(true);
   const english = lang.startsWith("en");
   const canRecord = recorderSupported();
 
-  useEffect(() => () => { clearTimeout(timer.current); void rec.current?.stop(); }, []);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; clearTimeout(timer.current); void rec.current?.stop(); }; }, []);
 
   async function record() {
     cancelSpeech();
-    setFailed(false); setUrl(null); setPhase("recording");
-    const r = startRecording(setLevel);
+    setFailed(false); setUrl(null); setTake(null); setPhase("recording");
+    const r = startRecording((value) => { if (mounted.current) setLevel(value); });
     rec.current = r;
-    if (!(await r.ready)) { rec.current = null; setFailed(true); setPhase("done"); return; }
+    if (!(await r.ready)) { rec.current = null; if (mounted.current) { setFailed(true); setPhase("done"); } return; }
+    if (!mounted.current) { void r.stop(); return; }
     timer.current = setTimeout(() => void finish(), AUTO_STOP_MS);
   }
   async function finish() {
@@ -39,8 +43,9 @@ export function OfflinePractice({ text, lang, hidden = false, onDone }: Practice
     const r = rec.current; rec.current = null;
     if (!r) return;
     const out = await r.stop();
+    if (!mounted.current) return;
     seconds.current = out.seconds;
-    setUrl(out.url); setPhase("done");
+    setUrl(out.url); setTake(out); setPhase("done");
   }
   const native = () => speak(text, english ? {} : { lang });
   const confirm = (ok: boolean) => { if (ok) addSpoken(Math.max(1, seconds.current)); onDone(ok); };
@@ -77,6 +82,7 @@ export function OfflinePractice({ text, lang, hidden = false, onDone }: Practice
           <button disabled={!url} onClick={() => { if (url) { cancelSpeech(); void new Audio(url).play(); } }} className="flex items-center justify-center gap-1 rounded-xl bg-secondary py-2 text-sm font-bold text-secondary-foreground disabled:opacity-40"><Play className="h-4 w-4" />A minha voz</button>
           <button onClick={native} className="flex items-center justify-center gap-1 rounded-xl bg-secondary py-2 text-sm font-bold text-secondary-foreground"><Volume2 className="h-4 w-4" />Nativa {english ? "🇺🇸" : ""}</button>
         </div>
+        {take?.blob && <SaveVoiceCapsule key={take.url} text={text} lang={lang} take={take} />}
         <button onClick={() => confirm(true)} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-success py-3 font-bold text-primary-foreground"><Check className="h-5 w-5" />{hidden ? "Acertei!" : "Falei! Pronúncia conferida"}</button>
         <div className="mt-2 flex justify-center gap-4 text-sm font-semibold text-muted-foreground">
           <button onClick={() => void record()} className="flex items-center gap-1"><RotateCcw className="h-4 w-4" />Gravar de novo</button>

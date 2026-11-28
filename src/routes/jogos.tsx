@@ -8,13 +8,15 @@ import { isMatch, speak, speechLang, tone, sfx } from "@/lib/speech";
 import { cheer, comboMilestone } from "@/lib/warmth";
 import { recordAnswer, useProgress, update } from "@/lib/progress";
 import { FEVER_CARD_SECONDS, FEVER_ROUND_SECONDS, REVENGE_POINTS, feverCardSeconds, feverMultiplier, feverPoints, isFever } from "@/lib/fever";
-import { MATCH_PAIRS, MATCH_ROUND_SECONDS, matchPoints } from "@/lib/match";
+import { MATCH_PAIRS, MATCH_ROUND_SECONDS, matchPoints, replaceMatchedPair } from "@/lib/match";
 import type { Word } from "@/lib/content";
 import { getPersonalItems, selectPersonalItems } from "@/lib/personal";
 import { Mentor } from "@/components/Mentor";
 import { AudioInstruction } from "@/components/AudioInstruction";
 import { Button } from "@/components/ui/button";
 import { GAME_GUIDES, guideSeen } from "@/lib/guidance";
+import { useGameRewards } from "@/components/RewardChest";
+import { mentorEmotion } from "@/lib/mentor-reactions";
 
 export const Route = createFileRoute("/jogos")({
   head: () => ({ meta: [
@@ -76,6 +78,7 @@ function QuickChoice({ onExit }: { onExit: () => void }) {
   const { locale } = useProgress();
   const [round, setRound] = useState(0);
   const [pts, setPts] = useState(0);
+  const [combo, setCombo] = useState(0);
   const [words] = useState(() => [
     ...easyFirst().slice(0, 6),
     ...selectPersonalItems(getPersonalItems(), 2),
@@ -85,12 +88,15 @@ function QuickChoice({ onExit }: { onExit: () => void }) {
   const [revenge, setRevenge] = useState<"no" | "play" | "done">("no");
   const w = words[round];
   const [opts, setOpts] = useState<string[]>([]);
+  const rewards = useGameRewards({ combo, score: pts, previousHigh: Number.MAX_SAFE_INTEGER, finished: false });
   useEffect(() => { if (w) { setOpts(helpOptions(w, locale)); setTimeout(() => speak(w.en), 200); } }, [round]);
   if (!w && revenge === "play") return <Revenge words={missed} onDone={(r) => { setPts(pts + r / 5); setRevenge("done"); }} />;
   if (!w) return <End pts={pts} total={words.length + (revenge === "done" ? missed.length : 0)} onExit={onExit} revenge={revenge === "no" ? missed.length : 0} onRevenge={() => setRevenge("play")} />;
-  const go = (ok: boolean) => { tone(ok); setFb(ok); if (ok) setPts(pts + 1); else setMissed((m) => [...m, w]); setTimeout(() => { setFb(null); setRound(round + 1); }, 900); };
+  const go = (ok: boolean) => { if (fb !== null || rewards.paused) return; tone(ok); setCombo(ok ? combo + 1 : 0); setFb(ok); if (ok) setPts(pts + 1); else setMissed((m) => [...m, w]); setTimeout(() => { setFb(null); setRound(round + 1); }, 900); };
   return (
     <div className="flex flex-1 flex-col items-center gap-6">
+      {rewards.chest}
+      <Mentor emotion={mentorEmotion(fb, true, combo)} reactionSeed={round} />
       <p className="text-sm font-bold text-muted-foreground">{round + 1}/{words.length} · {pts} pts</p>
       <button onClick={() => speak(w.en)} className="grid h-24 w-24 place-items-center rounded-3xl bg-secondary"><Volume2 className="h-12 w-12 text-primary" /></button>
       <div className="grid w-full grid-cols-2 gap-2">
@@ -113,16 +119,21 @@ function Builder({ onExit }: { onExit: () => void }) {
   const [pool, setPool] = useState<string[]>([]);
   const [built, setBuilt] = useState<string[]>([]);
   const [stage, setStage] = useState<"build" | "say">("build");
+  const [combo, setCombo] = useState(0);
+  const rewards = useGameRewards({ combo, score: pts, previousHigh: Number.MAX_SAFE_INTEGER, finished: false });
   useEffect(() => { if (s) { setPool(shuffle(s.split(" "))); setBuilt([]); setStage("build"); } }, [i, list.length]);
   if (!s) return <End pts={pts} total={list.length} onExit={onExit}
     revenge={revenge === "no" ? missed.length : 0}
     onRevenge={() => { setList([...list, ...missed]); setRevenge("play"); }} />;
   const check = () => {
     const ok = built.join(" ") === s; tone(ok);
+    if (!ok) setCombo(0);
     if (ok) { setStage("say"); speak(s); } else { miss(s); setPool(shuffle(s.split(" "))); setBuilt([]); }
   };
   return (
     <div className="flex flex-1 flex-col gap-5">
+      {rewards.chest}
+      <Mentor emotion={stage === "say" ? "success" : "ready"} reactionSeed={i} />
       <p className="text-center text-sm font-bold text-muted-foreground">{revenge === "play" ? "⚔️ Revanche · " : ""}{i + 1}/{list.length}</p>
       <div className="min-h-20 rounded-2xl border-2 border-dashed border-border p-3 text-lg font-semibold">{built.join(" ")}</div>
       {stage === "build" ? (
@@ -140,6 +151,7 @@ function Builder({ onExit }: { onExit: () => void }) {
           <p className="font-semibold text-success">Boa! Agora diz a frase em voz alta.</p>
           <MicButton key={i} lang="en-US" onResult={(a) => {
             const ok = isMatch(a, [s]); tone(ok);
+            setCombo(ok ? combo + 1 : 0);
             if (ok) { setPts(pts + 1); update((q) => ({ ...q, xp: q.xp + 15 })); } else miss(s);
             setI(i + 1);
           }} />
@@ -150,8 +162,10 @@ function Builder({ onExit }: { onExit: () => void }) {
 }
 
 function End({ pts, total, onExit, revenge = 0, onRevenge }: { pts: number; total: number; onExit: () => void; revenge?: number; onRevenge?: () => void }) {
+  const rewards = useGameRewards({ combo: 0, score: pts, previousHigh: Number.MAX_SAFE_INTEGER, finished: true, won: pts >= total / 2 });
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+      {rewards.chest}
       <Mentor crop="full" celebrating message="Cada partida faz a tua confiança crescer!" />
       <h2 className="font-display text-3xl font-bold">{pts}/{total}</h2>
       {onRevenge && <RevengeButton count={revenge} onClick={onRevenge} />}
@@ -225,21 +239,22 @@ function FeverRush({ onExit }: { onExit: () => void }) {
   const over = time <= 0;
   const w = deck[i % deck.length]!;
   const fever = isFever(combo);
+  const rewards = useGameRewards({ combo, score, previousHigh: prevHigh.current, finished: over, won: score > 0, run });
 
   useEffect(() => { setOpts(helpOptions(w, locale)); setCardTime(feverCardSeconds(i)); speak(w.en); }, [i, run]);
   useEffect(() => {
-    if (over) return;
+    if (over || rewards.paused) return;
     const t = setInterval(() => { setTime((x) => x - 1); setCardTime((c) => c - 1); }, 1000);
     return () => clearInterval(t);
-  }, [over, run]);
-  useEffect(() => { if (!over && cardTime <= 0) answer(false); }, [cardTime]);
+  }, [over, run, rewards.paused]);
+  useEffect(() => { if (!over && !rewards.paused && cardTime <= 0) answer(false); }, [cardTime]);
   useEffect(() => {
     if (over && score > prevHigh.current) update((p) => ({ ...p, feverHigh: score, xp: p.xp + Math.round(score / 10) }));
     else if (over) update((p) => ({ ...p, xp: p.xp + Math.round(score / 10) }));
   }, [over]);
 
   function answer(ok: boolean) {
-    if (over) return;
+    if (over || rewards.paused) return;
     tone(ok); setFlash(ok);
     setTimeout(() => setFlash(null), 250);
     if (ok) { setScore((s) => s + feverPoints(combo)); setCombo(combo + 1); setBest(Math.max(best, combo + 1)); }
@@ -258,6 +273,7 @@ function FeverRush({ onExit }: { onExit: () => void }) {
     const record = score > high;
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+        {rewards.chest}
         <Mentor crop="full" celebrating message={record ? "Novo recorde! Que orgulho de ti!" : "Mais uma partida, mais um passo teu!"} />
         <p className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Pontuação</p>
         <h2 className="font-display text-6xl font-bold text-primary">{score}</h2>
@@ -286,7 +302,8 @@ function FeverRush({ onExit }: { onExit: () => void }) {
           {fever ? "🔥 MODO FEBRE 🔥" : "combo"} · {mult}x pontos
         </p>
       </div>
-      <Mentor key={combo} celebrating={comboMilestone(combo)} message={fever ? "Estás em chamas!" : "Estou na tua equipa!"} />
+      {rewards.chest}
+      <Mentor key={`${combo}-${flash}`} emotion={mentorEmotion(flash, true, combo)} reactionSeed={i} />
       <button onClick={() => speak(w.en)} className={`w-full rounded-3xl border-2 bg-card p-6 text-center ${flash === false ? "border-destructive" : flash ? "border-success" : "border-border"}`}>
         <span className="block font-display text-4xl font-bold">{w.en}</span>
         <span className="mt-1 flex items-center justify-center gap-1 text-sm text-muted-foreground"><Volume2 className="h-4 w-4" />toca para ouvir</span>
@@ -332,19 +349,21 @@ function MatchMadness({ onExit }: { onExit: () => void }) {
   const last = useRef(Date.now());
   const prevHigh = useRef(matchHigh);
   const over = time <= 0;
+  const rewards = useGameRewards({ combo, score, previousHigh: prevHigh.current, finished: over, won: pairs > 0, run });
 
   useEffect(() => { const a = fresh(); setLeft(a); setRight(shuffle(a)); last.current = Date.now(); }, [run]);
   useEffect(() => {
-    if (over) return;
+    if (over || rewards.paused) return;
     const t = setInterval(() => setTime((x) => x - 1), 1000);
     return () => clearInterval(t);
-  }, [over, run]);
+  }, [over, run, rewards.paused]);
   useEffect(() => {
     if (!over) return;
     update((p) => ({ ...p, xp: p.xp + Math.round(score / 10), ...(score > prevHigh.current ? { matchHigh: score } : {}) }));
   }, [over]);
 
   const tryPair = (l: number, r: number) => {
+    if (over || rewards.paused) return;
     const ok = left[l]!.id === right[r]!.id;
     tone(ok);
     if (ok) {
@@ -353,9 +372,9 @@ function MatchMadness({ onExit }: { onExit: () => void }) {
       setCombo(combo + 1); setBest(Math.max(best, combo + 1)); setPairs((n) => n + 1);
       setHit([l, r]);
       setTimeout(() => {
-        setLeft((L) => { const others = L.filter((_, k) => k !== l); const nw = draw(others);
-          setRight((R) => R.map((x, k) => (k === r ? nw : x)));
-          return L.map((x, k) => (k === l ? nw : x)); });
+        const next = draw(left.filter((_, index) => index !== l));
+        const replacement = replaceMatchedPair(left, right, l, r, next);
+        setLeft(replacement.left); setRight(replacement.right);
         setHit(null);
       }, 250);
     } else { const w = left[l]!; setMissed((m) => (m.some((x) => x.id === w.id) ? m : [...m, w])); setCombo(0); setMiss([l, r]); setTimeout(() => setMiss(null), 350); }
@@ -370,6 +389,7 @@ function MatchMadness({ onExit }: { onExit: () => void }) {
     const high = prevHigh.current; const record = score > high;
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+        {rewards.chest}
         <Mentor crop="full" celebrating message={record ? "Novo recorde! Que orgulho de ti!" : "Estás a construir uma memória incrível!"} />
         <h2 className="font-display text-6xl font-bold text-primary">{score}</h2>
         <p className="font-semibold">Pares: {pairs} · Melhor combo: {best} · Recorde: {Math.max(high, score)}</p>
@@ -387,7 +407,8 @@ function MatchMadness({ onExit }: { onExit: () => void }) {
       <div className="flex items-center justify-between font-bold">
         <span>⏱️ {time}s</span><span>{combo}× combo</span><span>{score} pts</span>
       </div>
-      <Mentor key={combo} celebrating={comboMilestone(combo)} message={combo >= 3 ? "Que combinação! Continua!" : "Um par de cada vez. Tu consegues!"} />
+      {rewards.chest}
+      <Mentor key={`${combo}-${!!miss}`} emotion={mentorEmotion(miss ? false : hit ? true : null, true, combo)} reactionSeed={pairs} />
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2">{left.map((w, k) => <button key={k} onClick={() => pickL(k)} className={`w-full ${cls(selL === k, hit?.[0] === k, miss?.[0] === k)}`}>{w.en}</button>)}</div>
         <div className="space-y-2">{right.map((w, k) => <button key={k} onClick={() => pickR(k)} className={`w-full ${cls(selR === k, hit?.[1] === k, miss?.[1] === k)}`}>{ptOf(w, locale)}</button>)}</div>
@@ -407,10 +428,12 @@ function Casual60({ mode, onExit }: { mode: "clock" | "sounds"; onExit: () => vo
   const [score, setScore] = useState(0);
   const [combo, setCombo] = useState(0);
   const [hits, setHits] = useState(0);
+  const [best, setBest] = useState(0);
   const [flash, setFlash] = useState<null | boolean>(null);
   const prevHigh = useRef(casualHigh);
   const over = time <= 0;
   const w = deck[i % deck.length]!;
+  const rewards = useGameRewards({ combo: best, score, previousHigh: prevHigh.current, finished: over, won: hits > 0, run });
   const [opts, setOpts] = useState<string[]>([]);
   useEffect(() => {
     // Sound mode uses look-alike distractors (same first letter or length) to train the ear.
@@ -420,34 +443,35 @@ function Casual60({ mode, onExit }: { mode: "clock" | "sounds"; onExit: () => vo
     if (mode === "sounds") speak(w.en);
   }, [i, run]);
   useEffect(() => {
-    if (over) return;
+    if (over || rewards.paused) return;
     const t = setInterval(() => setTime((x) => x - 1), 1000);
     return () => clearInterval(t);
-  }, [over, run]);
+  }, [over, run, rewards.paused]);
   useEffect(() => {
     if (!over) return;
     sfx("win");
     update((p) => ({ ...p, xp: p.xp + Math.round(score / 10), casualHigh: Math.max(p.casualHigh ?? 0, score) }));
   }, [over]);
   function pick(o: string) {
-    if (over) return;
+    if (over || rewards.paused) return;
     const ok = o === w.en;
     const next = ok ? combo + 1 : 0;
     if (ok && comboMilestone(next)) sfx("combo"); else tone(ok);
     setFlash(ok); setTimeout(() => setFlash(null), 200);
     if (ok) { setScore((x) => x + feverPoints(combo)); setHits((h) => h + 1); }
-    setCombo(next);
+    setCombo(next); setBest((value) => Math.max(value, next));
     recordAnswer(w.id, ok, true);
     setI((x) => x + 1);
   }
   function restart() {
     prevHigh.current = Math.max(prevHigh.current, score);
-    setDeck(easyFirst()); setI(0); setScore(0); setCombo(0); setHits(0); setTime(60); setRun((r) => r + 1);
+    setDeck(easyFirst()); setI(0); setScore(0); setCombo(0); setBest(0); setHits(0); setTime(60); setRun((r) => r + 1);
   }
   if (over) {
     const record = score > prevHigh.current;
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+        {rewards.chest}
         <Mentor crop="full" celebrating message={record ? "Novo recorde! Que orgulho de ti!" : "Olha quantas palavras já reconheces!"} />
         <h2 className="font-display text-6xl font-bold text-primary">{score}</h2>
         <p className="font-semibold">{hits} acertos · Recorde: {Math.max(prevHigh.current, score)}</p>
@@ -460,7 +484,8 @@ function Casual60({ mode, onExit }: { mode: "clock" | "sounds"; onExit: () => vo
   return (
     <div className={`flex flex-1 flex-col items-center gap-5 rounded-3xl border-4 p-4 ${combo >= 5 ? "border-accent shadow-[0_0_24px_var(--color-accent)]" : "border-transparent"}`}>
       <div className="flex w-full justify-between font-bold"><span>⏱️ {time}s</span><span>{score} pts</span><span>{combo >= 3 ? `🔥 ${combo}x` : `${combo}x`}</span></div>
-      <Mentor key={combo} celebrating={comboMilestone(combo)} message={combo >= 3 ? "Que ritmo! Continua!" : "Vamos juntos, palavra a palavra!"} />
+      {rewards.chest}
+      <Mentor key={`${combo}-${flash}`} emotion={mentorEmotion(flash, true, combo)} reactionSeed={i} />
       <button onClick={() => speak(w.en)} className={`w-full rounded-3xl border-2 bg-card p-8 text-center transition ${flash === false ? "animate-shake border-destructive" : flash ? "scale-105 border-success" : "border-border"}`}>
         {mode === "clock"
           ? <span className="block font-display text-4xl font-bold">{ptOf(w, locale)}</span>

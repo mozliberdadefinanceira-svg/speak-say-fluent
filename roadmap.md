@@ -1,5 +1,10 @@
 # NanoLingo — expansão da trilha
 
+- [x] Cápsula local da própria voz, comparação antes/depois e gestão das gravações.
+- [x] Reações afetivas e animadas do NanoLingo nas lições e jogos.
+- [x] Baús surpresa por vitória, combo e recorde, com coleção no Livro B2.
+- [x] Testar regras (158 testes) e verificar gravação, comparação, exclusão, combo, recorde e coleção persistente no navegador; captação com microfone sintético, sem teste em telefone físico.
+
 - [x] Corrigir áudio automático e botões na etapa de significado em português, com idioma regional e testes.
 - [x] Apresentar telas e botões apenas na primeira utilização, com áudio português e destaques visuais; manter orientação falada em cada etapa das lições sempre.
 

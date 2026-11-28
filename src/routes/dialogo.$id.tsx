@@ -15,6 +15,7 @@ import { Celebrate } from "@/components/Celebrate";
 import { almost } from "@/lib/warmth";
 import { pronunciationGuide } from "@/lib/pronunciation";
 import { Mentor } from "@/components/Mentor";
+import { VoiceCapsule } from "@/components/VoiceCapsule";
 import { AudioInstruction } from "@/components/AudioInstruction";
 import { guidanceVoiceOn } from "@/lib/guidance";
 
@@ -109,7 +110,7 @@ function Dialog() {
         <h1 className="flex-1 font-display text-lg font-bold">{s.emoji} {s.title}</h1>
         <span className="text-sm font-semibold text-muted-foreground">{i + 1}/{s.turns.length}</span>
       </div>
-      <Mentor key={i} celebrating={i > 0 && !fb} message={fb ? "Sem pressa. Uma conversa aprende-se conversando." : "Estou contigo nesta conversa. A tua voz conta!"} />
+      <Mentor key={i} emotion={fb ? "support" : i > 0 ? "success" : "ready"} message={fb ? "Sem pressa. Uma conversa aprende-se conversando." : "Estou contigo nesta conversa. A tua voz conta!"} />
       <AudioInstruction auto={false} text={help ? "Escolhe uma sugestão para ouvir devagar. Depois responde em inglês no microfone ou no teclado." : "Ouve a outra pessoa. Agora responde em inglês. Toca em Sugestões se precisares de uma frase para começar."} />
       <div className="flex flex-1 flex-col gap-3 pb-4">
         {log.map((l, k) => (
@@ -121,6 +122,7 @@ function Dialog() {
             {l.pt && <p className={`text-sm ${l.who === "them" ? "text-muted-foreground" : "opacity-80"}`}>{l.pt}</p>}
           </div>
         ))}
+        {!listening && !voice.on && log.filter((line) => line.who === "me").at(-1) && <details className="py-3"><summary className="cursor-pointer font-semibold text-primary">🎙️ Guardar a minha voz</summary><VoiceCapsule key={i} text={log.filter((line) => line.who === "me").at(-1)?.en ?? "Hello"} /></details>}
         {fb && (
           <div role="status" className={`rounded-2xl p-3 text-sm ${fb.kind === "close" ? "bg-warning/15" : "bg-destructive/10"}`}>
             {fb.heard && <p>Ouvi: <b>“{fb.heard}”</b></p>}

@@ -33,9 +33,12 @@ use the editor.
 - Score short words by plain similarity plus a shared Portuguese-speaker phonetic key (`phoneticKey`) and curated variants; never artificially downgrade short answers, so accented but correct speech is not rejected.
 - Lessons always unlock the next topic; hesitant words are scheduled as red for the optional review route instead of a blocking confirmation round.
 - Spaced repetition lives in `applyAnswer` (Leitner boxes `SR_INTERVALS`, `due` date) and `reviewIds` (red first, then due); grammar "why" notes are local regex rules in `src/lib/explain.ts` — no external AI, so the app stays offline.
-- Voice mirror recordings stay in memory as object URLs (src/lib/mirror.ts), never stored or uploaded; win screens use the shared Celebrate component.
+- Voice mirror recordings remain temporary object URLs; only explicitly saved voice capsules persist as Blobs in device-local IndexedDB, never uploaded, to keep offline comparison private. Win screens use Celebrate.
 - Use the shared Mentor component for mascot interactions and its local progress notebook; cache its CDN asset pointers with the offline worker so every surface uses the same art and saved notes.
 - Mic capture goes through `useVoiceCapture`: SpeechRecognition gets exclusive mic access (never run getUserMedia/MediaRecorder alongside it — on phones it causes instant no-speech); continuous only on desktop, single-sentence on mobile; pt-PT falls back to pt-BR; failures show keyboard/diagnostic exits instead of counting as wrong.
 - Session meaning teaching (`sayPt`) uses the localized Portuguese translation and `speechLang` for automatic and replay audio; cancel pending step audio on transitions so English cannot leak into the meaning step.
 - Keep first-visit presentation in the shared Shell guide and local `guidesSeen`; permanent practice instructions use shared `lessonInstruction` and cancellable `speakSequence` so Portuguese guidance never overlaps English examples or microphone capture.
 - Resolve TTS voices centrally in `speech.ts`, awaiting `voiceschanged` for Portuguese and cancelling pending voice listeners with the speech run; report missing Portuguese voices through the shared Shell alert instead of an unrelated default voice.
+- Acquire the shared microphone lease for both recognition and MediaRecorder, releasing after hardware stops, so capsules cannot steal the microphone from an exercise.
+- Keep game rewards in the existing device-local progress collection, claiming each run achievement once and merging collectible vocabulary through bookWords; pause timed games while a reward chest is open.
+- Render affective reactions through Mentor and shared mentor-reactions rules without replacing official mascot artwork or interrupting step audio.

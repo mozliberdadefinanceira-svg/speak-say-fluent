@@ -104,6 +104,7 @@ function Home() {
         <span className="flex-1"><b className="block font-display text-lg">Modo Diálogo</b><span className="text-sm text-muted-foreground">Conversas reais: café, hotel, aeroporto, rua · {(p.dialogs ?? []).length}/4 feitas</span></span>
         <Play className="h-5 w-5 text-primary" />
       </Link>
+      <Link to="/voz" className="mb-6 flex items-center gap-3 border-y border-border py-4"><span className="text-2xl" aria-hidden="true">🎙️</span><span className="min-w-0"><b className="block font-display text-lg">Cápsula da Minha Voz</b><span className="text-sm text-muted-foreground">A tua primeira tentativa e a voz de agora</span></span></Link>
 
       <div className="mb-5">
         <h2 className="font-display text-2xl font-bold">A tua trilha completa</h2>

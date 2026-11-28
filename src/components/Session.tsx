@@ -7,6 +7,8 @@ import { speak, speakSequence, speechRevision, matchKind, recognitionSupported, 
 import { useVoiceCapture } from "@/hooks/use-voice-capture";
 import { VoiceLive } from "@/components/VoiceLive";
 import { VoiceMirror } from "@/components/VoiceMirror";
+import { VoiceCapsule } from "@/components/VoiceCapsule";
+import { mentorEmotion, reactionLine } from "@/lib/mentor-reactions";
 import { OfflinePractice, type PracticeTarget } from "@/components/OfflinePractice";
 import { almost, comboMilestone } from "@/lib/warmth";
 import { streakFeedback } from "@/lib/celebration";
@@ -132,12 +134,14 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
   const [miss, setMiss] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ options: string[]; heard: string } | null>(null);
   const [combo, setCombo] = useState(0);
+  const [capsuleOpen, setCapsuleOpen] = useState(false);
   const redThisSession = useRef(new Set<string>());
   const struggled = useRef(new Set<string>());
+  const tried = useRef(new Set<number>());
   const s = queue[i];
 
   useEffect(() => {
-    setHelp(null); setPicked(null); setLeft(timer ?? 0); setMiss(null); setConfirm(null);
+    setHelp(null); setPicked(null); setLeft(timer ?? 0); setMiss(null); setConfirm(null); setCapsuleOpen(false);
     if (!s) return;
     let stop: (() => void) | undefined;
     const revision = speechRevision();
@@ -156,7 +160,8 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
 
   useEffect(() => {
     if (!s || !guidanceVoiceOn(p) || (!fb && miss === null)) return;
-    const text = fb ? (fb.ok ? (s.type === "sayEn" ? "Muito bem! Agora toca em Agora o significado para aprender em português." : "Muito bem! Toca em Continuar para o próximo passo.") : (s.type === "sayEn" || s.type === "sayPt" ? "Vamos tentar com calma. Toca em Tentar de novo e responde no idioma indicado." : "Agora já sabes a resposta. Toca em Continuar.")) : "Vamos tentar outra vez. Toca no microfone; se precisares, toca em Ajuda.";
+    const affection = reactionLine(mentorEmotion(fb?.ok ?? (miss !== null ? false : null), !tried.current.has(s.key), combo), s.key);
+    const text = `${affection} ${fb ? (fb.ok ? (s.type === "sayEn" ? "Agora toca em Agora o significado para aprender em português." : "Toca em Continuar para o próximo passo.") : (s.type === "sayEn" || s.type === "sayPt" ? "Toca em Tentar de novo e responde no idioma indicado." : "Agora já sabes a resposta. Toca em Continuar.")) : "Toca no microfone; se precisares, toca em Ajuda."}`;
     const stop = speakSequence([{ text, lang: speechLang("pt", loc) }]);
     return stop;
   }, [fb, miss, s?.key, loc, p.guidanceVoice]);
@@ -181,6 +186,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
     setCombo(nextCombo);
     if (ok) streakFeedback(nextCombo, comboMilestone(nextCombo)); else tone(ok);
     if (!ok) struggled.current.add(s.word.id);
+    if (!ok) tried.current.add(s.key);
     // Teaching mistakes are practice, not failures: stay put without adding a red mark.
     if (ok || !teaching) recordAnswer(s.word.id, ok, helped || teaching);
     setFb({ ok, heard });
@@ -212,6 +218,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
     if (ok || isTeaching || miss !== null) return answer(ok, heard);
     sfx("close"); setCombo(0);
     struggled.current.add(s!.word.id);
+    if (s) tried.current.add(s.key);
     setMiss(heard ?? "");
     // Supportive mode: replay slowly and open the support options for the second try.
     if (supportive) { setTimeout(() => speak(s!.word.en, { slow: true }), 300); if (allowHelp) openHelp(); }
@@ -266,7 +273,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
         {timer ? <span className={`w-10 text-right font-display text-lg font-bold ${left <= 3 ? "text-destructive" : ""}`}>{left}s</span> : null}
       </div>
 
-      <Mentor key={`${s.key}-${combo}`} celebrating={!!fb?.ok} message={fb?.ok ? (combo >= 3 ? "Que ritmo! A tua confiança está a crescer." : "Conseguiste! Cada palavra é uma conquista.") : fb || miss !== null ? "Respira. Estou contigo — vamos tentar com calma." : "Um passo de cada vez. Confio em ti!"} />
+      <Mentor key={`${s.key}-${combo}-${fb?.ok}`} emotion={mentorEmotion(fb?.ok ?? (miss !== null ? false : null), !tried.current.has(s.key) && !help, combo)} reactionSeed={s.key} />
       {!fb && <AudioInstruction auto={false} text={lessonInstruction(s.type, s.word, loc).map((part) => part.text).join(" ")} onPlay={() => speakSequence(lessonInstruction(s.type, s.word, loc))} />}
       <p className="text-center text-sm font-bold uppercase tracking-wider text-muted-foreground">{prompt}</p>
       <div className="my-5 flex flex-col items-center gap-3 text-center">
@@ -371,6 +378,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
               </div>
             )}
             {fb.heard && !wantsPt && <VoiceMirror text={s.word.en} />}
+            {!wantsPt && !timer && <details className="mt-3" onToggle={(event) => setCapsuleOpen(event.currentTarget.open)}><summary className="cursor-pointer font-semibold text-primary">🎙️ Guardar a minha voz · antes e depois</summary>{capsuleOpen && <VoiceCapsule key={s.word.id} text={s.word.en} />}</details>}
             {!fb.ok && fb.heard && <PhoneticDiagnosis target={target} heard={fb.heard} english={!wantsPt} />}
             {!fb.ok && <WhyBox en={s.word.en} heard={wantsPt ? undefined : fb.heard} />}
             {!fb.ok && (isTeaching ? <p className="mt-3 text-left text-sm">Resposta: <b>{target}</b></p> : (
