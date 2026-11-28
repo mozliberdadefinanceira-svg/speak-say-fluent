@@ -29,11 +29,20 @@ export async function startCloudSync(userId: string) {
   };
   const schedule = () => { dirty = true; clearTimeout(timer); timer = setTimeout(() => void flush(), 1500); };
   const onHide = () => { if (document.visibilityState === "hidden") void flush(); };
-  const onOnline = () => void flush();
+  let lastVisit = 0;
+  const recordVisit = async () => {
+    if (!navigator.onLine || current !== userId || document.visibilityState === "hidden" || Date.now() - lastVisit < 60000) return;
+    const { error } = await supabase.rpc("record_student_visit");
+    if (!error) lastVisit = Date.now();
+  };
+  const onVisible = () => { if (document.visibilityState === "visible") void recordVisit(); };
+  const onOnline = () => { void flush(); void recordVisit(); };
   const unsub = subscribeProgress(schedule);
   window.addEventListener("online", onOnline);
   document.addEventListener("visibilitychange", onHide);
-  stop = () => { unsub(); clearTimeout(timer); window.removeEventListener("online", onOnline); document.removeEventListener("visibilitychange", onHide); };
+  document.addEventListener("visibilitychange", onVisible);
+  void recordVisit();
+  stop = () => { unsub(); clearTimeout(timer); window.removeEventListener("online", onOnline); document.removeEventListener("visibilitychange", onHide); document.removeEventListener("visibilitychange", onVisible); };
   const { data } = await supabase.from("user_progress").select("data").eq("user_id", userId).maybeSingle();
   if (current !== userId) return;
   if (data?.data && typeof data.data === "object") replaceProgress(mergeProgress(readProgress(), data.data as Partial<Progress>));

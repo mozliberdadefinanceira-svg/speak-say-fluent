@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as AuthenticatedAdministracaoRouteImport } from './routes/_authenticated/administracao'
 import { Route as AuthenticatedAquecimentoRouteImport } from './routes/_authenticated/aquecimento'
 import { Route as AuthenticatedBoasVindasRouteImport } from './routes/_authenticated/boas-vindas'
 import { Route as AuthenticatedCoisasRouteImport } from './routes/_authenticated/coisas'
@@ -41,6 +42,12 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAdministracaoRoute =
+  AuthenticatedAdministracaoRouteImport.update({
+    id: '/administracao',
+    path: '/administracao',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAquecimentoRoute =
   AuthenticatedAquecimentoRouteImport.update({
     id: '/aquecimento',
@@ -118,6 +125,7 @@ const AuthenticatedAvaliacaoLevelPartRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/administracao': typeof AuthenticatedAdministracaoRoute
   '/aquecimento': typeof AuthenticatedAquecimentoRoute
   '/boas-vindas': typeof AuthenticatedBoasVindasRoute
   '/coisas': typeof AuthenticatedCoisasRoute
@@ -136,6 +144,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/administracao': typeof AuthenticatedAdministracaoRoute
   '/aquecimento': typeof AuthenticatedAquecimentoRoute
   '/boas-vindas': typeof AuthenticatedBoasVindasRoute
   '/coisas': typeof AuthenticatedCoisasRoute
@@ -156,6 +165,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/_authenticated/administracao': typeof AuthenticatedAdministracaoRoute
   '/_authenticated/aquecimento': typeof AuthenticatedAquecimentoRoute
   '/_authenticated/boas-vindas': typeof AuthenticatedBoasVindasRoute
   '/_authenticated/coisas': typeof AuthenticatedCoisasRoute
@@ -176,6 +186,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/administracao'
     | '/aquecimento'
     | '/boas-vindas'
     | '/coisas'
@@ -194,6 +205,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/administracao'
     | '/aquecimento'
     | '/boas-vindas'
     | '/coisas'
@@ -213,6 +225,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/_authenticated/administracao'
     | '/_authenticated/aquecimento'
     | '/_authenticated/boas-vindas'
     | '/_authenticated/coisas'
@@ -257,6 +270,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/administracao': {
+      id: '/_authenticated/administracao'
+      path: '/administracao'
+      fullPath: '/administracao'
+      preLoaderRoute: typeof AuthenticatedAdministracaoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/aquecimento': {
       id: '/_authenticated/aquecimento'
@@ -360,6 +380,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAdministracaoRoute: typeof AuthenticatedAdministracaoRoute
   AuthenticatedAquecimentoRoute: typeof AuthenticatedAquecimentoRoute
   AuthenticatedBoasVindasRoute: typeof AuthenticatedBoasVindasRoute
   AuthenticatedCoisasRoute: typeof AuthenticatedCoisasRoute
@@ -377,6 +398,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAdministracaoRoute: AuthenticatedAdministracaoRoute,
   AuthenticatedAquecimentoRoute: AuthenticatedAquecimentoRoute,
   AuthenticatedBoasVindasRoute: AuthenticatedBoasVindasRoute,
   AuthenticatedCoisasRoute: AuthenticatedCoisasRoute,

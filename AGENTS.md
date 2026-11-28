@@ -45,3 +45,7 @@ use the editor.
 - Accounts use Cloud email/password auth: phone sign-ups use the derived address from `phoneLogin` (country dial code + number) and every password goes through `authPassword`, so any password works and phone accounts need no SMS; auto-confirm is on because sign-up must enter the app immediately.
 - Signed-in pages live under `src/routes/_authenticated/` (index.tsx keeps its own ssr:false gate); gates use `signedInUserId`, which trusts the saved session when offline so the offline app keeps opening.
 - Progress stays in the local store and syncs through `cloud-sync.ts` to `user_progress` (one jsonb row per user), merged with `mergeProgress` so nothing learned on any device is lost; sign-out pushes then clears local progress.
+
+- Administration uses authenticated server functions plus database-enforced roles in a separate table; never trust client state or signup metadata for privileges, so direct calls cannot bypass authorization.
+- Student access flags stay separate from synced learning progress; admins alone write them, so merging device progress cannot grant privileges.
+- Record student visits with a server-timestamped, owner-bound RPC on session startup and foreground/reconnect; distinguish actual visits from practice dates and progress-sync writes.

@@ -8,6 +8,7 @@ import { MicCheck } from "@/components/MicCheck";
 import { T, type Locale } from "@/lib/content";
 import { useProgress, update, DEFAULT } from "@/lib/progress";
 import { Button } from "@/components/ui/button";
+import { AdminLink } from "@/components/AdminLink";
 import { guidanceVoiceOn } from "@/lib/guidance";
 
 export const Route = createFileRoute("/_authenticated/definicoes")({
@@ -56,6 +57,7 @@ function Settings() {
     <Shell>
       <h1 className="mb-6 font-display text-3xl font-bold">Definições</h1>
       <Account />
+      <AdminLink />
       <h2 className="mb-2 font-bold">Idioma de apoio</h2>
       <div className="space-y-2">
         {(["mz", "br"] as Locale[]).map((l) => (
