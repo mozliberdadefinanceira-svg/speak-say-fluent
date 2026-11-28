@@ -9,6 +9,7 @@ import { VoiceLive } from "@/components/VoiceLive";
 import { VoiceMirror } from "@/components/VoiceMirror";
 import { OfflinePractice, type PracticeTarget } from "@/components/OfflinePractice";
 import { almost, comboMilestone } from "@/lib/warmth";
+import { streakFeedback } from "@/lib/celebration";
 import { useProgress, addSpoken, recordAnswer, statusOf, isFocused, toggleFocus } from "@/lib/progress";
 import { PronunciationGuide } from "@/components/PronunciationGuide";
 import { WordVisual } from "@/components/WordVisual";
@@ -178,7 +179,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
     const teaching = s.type === "sayEn" || s.type === "sayPt";
     const nextCombo = ok ? combo + 1 : 0;
     setCombo(nextCombo);
-    if (ok && comboMilestone(nextCombo)) sfx("combo"); else tone(ok);
+    if (ok) streakFeedback(nextCombo, comboMilestone(nextCombo)); else tone(ok);
     if (!ok) struggled.current.add(s.word.id);
     // Teaching mistakes are practice, not failures: stay put without adding a red mark.
     if (ok || !teaching) recordAnswer(s.word.id, ok, helped || teaching);
@@ -261,7 +262,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
           className={`grid h-8 w-8 place-items-center rounded-full transition ${isFocused(p, s.word.id) ? "bg-accent/20 text-accent" : "text-muted-foreground/60 hover:text-muted-foreground"}`}>
           <Star className="h-4 w-4" fill={isFocused(p, s.word.id) ? "currentColor" : "none"} />
         </button>
-        {combo >= 3 && <span key={combo} aria-label={`Combo ${combo}`} className="animate-bounce rounded-full bg-accent px-2.5 py-1 font-display text-sm font-extrabold text-accent-foreground shadow-[var(--shadow-pop)]">🔥 {combo}x</span>}
+        {combo >= 3 && <span key={combo} aria-label={`Combo ${combo}`} className="animate-flame-pop rounded-full bg-linear-to-r from-accent to-destructive px-2.5 py-1 font-display text-sm font-extrabold text-accent-foreground shadow-[var(--shadow-pop)]">{combo >= 6 ? "🔥🔥🔥" : combo >= 4 ? "🔥🔥" : "🔥"} {combo}x</span>}
         {timer ? <span className={`w-10 text-right font-display text-lg font-bold ${left <= 3 ? "text-destructive" : ""}`}>{left}s</span> : null}
       </div>
 
