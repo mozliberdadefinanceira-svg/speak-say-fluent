@@ -9,7 +9,6 @@ import { MicCheck } from "@/components/MicCheck";
 import { T, type Locale } from "@/lib/content";
 import { useProgress, update, DEFAULT } from "@/lib/progress";
 import { Button } from "@/components/ui/button";
-import { AdminLink } from "@/components/AdminLink";
 import { guidanceVoiceOn } from "@/lib/guidance";
 
 export const Route = createFileRoute("/_authenticated/definicoes")({
@@ -28,6 +27,8 @@ function Account() {
   const nav = useNavigate();
   const queryClient = useQueryClient();
   const [me, setMe] = useState<{ name: string; country: string; contact: string } | null>(null);
+  const [exitError, setExitError] = useState("");
+  const [leaving, setLeaving] = useState(false);
   useEffect(() => { void (async () => {
     const { data } = await supabase.auth.getSession();
     const u = data.session?.user; if (!u) return;
@@ -37,11 +38,16 @@ function Account() {
   })(); }, []);
   async function signOut() {
     if (!confirm("Sair da conta neste aparelho?")) return;
+    setLeaving(true); setExitError("");
+    try {
     await flushAndForget();
     await queryClient.cancelQueries();
     queryClient.clear();
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (error) throw new Error("Não consegui terminar a sessão. Tenta novamente.");
     await nav({ to: "/auth", replace: true });
+    } catch (error) { setExitError(error instanceof Error ? error.message : "Não consegui sair. Tenta novamente."); }
+    finally { setLeaving(false); }
   }
   const c = me ? countryOf(me.country) : null;
   return (
@@ -50,7 +56,8 @@ function Account() {
       <p className="mt-1 font-display text-xl font-bold">{me?.name || "…"}</p>
       <p className="text-sm text-muted-foreground">{c ? `${c.flag} ${c.name} · ${me?.contact}` : ""}</p>
       <p className="mt-2 text-xs text-muted-foreground">☁️ O teu progresso é guardado na nuvem e volta quando entrares noutro aparelho.</p>
-      <button onClick={() => void signOut()} className="mt-3 text-sm font-bold text-destructive">Sair da conta</button>
+      <Button variant="ghost" disabled={leaving} onClick={() => void signOut()} className="mt-3 text-sm font-bold text-destructive">{leaving ? "A guardar e sair…" : "Sair da conta"}</Button>
+      {exitError && <p role="alert" className="mt-2 text-sm text-destructive">{exitError}</p>}
     </section>
   );
 }
@@ -61,7 +68,6 @@ function Settings() {
     <Shell>
       <h1 className="mb-6 font-display text-3xl font-bold">Definições</h1>
       <Account />
-      <AdminLink />
       <h2 className="mb-2 font-bold">Idioma de apoio</h2>
       <div className="space-y-2">
         {(["mz", "br"] as Locale[]).map((l) => (

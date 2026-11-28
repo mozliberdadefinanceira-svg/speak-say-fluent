@@ -5,6 +5,7 @@ import { gradeName, type Word } from "@/lib/content";
 import { DEFAULT_PERSONAL_ITEMS } from "@/lib/personal";
 import * as speech from "@/lib/speech";
 import { DEFAULT, update } from "@/lib/progress";
+import { accountKey } from "@/lib/local-account";
 
 const word: Word = { id: "test-hello", en: "Hello", pt: "Olá" };
 
@@ -29,7 +30,7 @@ describe("guided spoken lesson", () => {
     render(<Session initial={[step(type, item)]} onFinish={() => {}} />);
     fireEvent.change(screen.getByLabelText("Resposta escrita"), { target: { value: heard } });
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
-    expect(JSON.parse(localStorage.getItem("nanolingo:v1") ?? "{}").words[id].correct).toBeGreaterThan(0);
+    expect(JSON.parse(localStorage.getItem(accountKey("nanolingo:v1")) ?? "{}").words[id].correct).toBeGreaterThan(0);
   });
   it("starts every expression with active English and Portuguese speaking, without a passive intro", () => {
     const steps = lessonSteps([word]);
@@ -81,7 +82,7 @@ describe("guided spoken lesson", () => {
 
     expect(screen.getByText("Quase lá!")).toBeInTheDocument();
     expect(screen.getByText(/Quase lá! Errar é treinar|Foi por pouco|Tudo bem errar/)).toBeInTheDocument();
-    expect(localStorage.getItem("nanolingo:v1")).toBeNull();
+    expect(localStorage.getItem(accountKey("nanolingo:v1"))).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
     expect(screen.getAllByText("Hello").length).toBeGreaterThan(0);
@@ -96,13 +97,13 @@ describe("guided spoken lesson", () => {
     // First miss: shows what was heard, hides the answer, allows a second try.
     expect(screen.getByText(/Quase lá! Errar é treinar|Foi por pouco|Tudo bem errar/)).toBeInTheDocument();
     expect(screen.queryByText("Resposta correta")).not.toBeInTheDocument();
-    expect(localStorage.getItem("nanolingo:v1")).toBeNull();
+    expect(localStorage.getItem(accountKey("nanolingo:v1"))).toBeNull();
 
     fireEvent.change(screen.getByLabelText("Resposta escrita"), { target: { value: "Boa noite" } });
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
     expect(screen.getByText("Resposta correta")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continuar" })).toBeInTheDocument();
-    expect(localStorage.getItem("nanolingo:v1")).toContain('"status":"red"');
+    expect(localStorage.getItem(accountKey("nanolingo:v1"))).toContain('"status":"red"');
 
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     expect(screen.getByText("Como se diz em inglês?")).toBeInTheDocument();

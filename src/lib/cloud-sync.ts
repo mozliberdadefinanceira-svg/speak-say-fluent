@@ -1,9 +1,10 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { mergeProgress } from "./account";
-import { DEFAULT, readProgress, replaceProgress, subscribeProgress, type Progress } from "./progress";
+import { readProgress, replaceProgress, subscribeProgress, type Progress } from "./progress";
+import { activateLocalAccount, forgetLocalAccount, localAccountId } from "./local-account";
+import { purgeVoiceDatabase } from "./voice-capsules";
 
-const OWNER = "nanolingo:owner";
 let stop: (() => void) | null = null;
 let current: string | null = null;
 
@@ -17,13 +18,13 @@ export async function startCloudSync(userId: string) {
   if (current === userId) return;
   stopCloudSync();
   current = userId;
-  const owner = localStorage.getItem(OWNER);
-  if (owner && owner !== userId) replaceProgress({ ...DEFAULT, locale: readProgress().locale });
-  localStorage.setItem(OWNER, userId);
+  activateLocalAccount(userId);
+  // The legacy capsule database had no owner; never expose it to a new account.
+  void purgeVoiceDatabase(null, true).catch(() => undefined);
   let dirty = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const flush = async () => {
-    if (!dirty || current !== userId || !navigator.onLine) return;
+    if (!dirty || current !== userId || localAccountId() !== userId || !navigator.onLine) return;
     dirty = false;
     if (!(await push(userId, readProgress()))) dirty = true;
   };
@@ -44,7 +45,7 @@ export async function startCloudSync(userId: string) {
   void recordVisit();
   stop = () => { unsub(); clearTimeout(timer); window.removeEventListener("online", onOnline); document.removeEventListener("visibilitychange", onHide); document.removeEventListener("visibilitychange", onVisible); };
   const { data } = await supabase.from("user_progress").select("data").eq("user_id", userId).maybeSingle();
-  if (current !== userId) return;
+  if (current !== userId || localAccountId() !== userId) return;
   if (data?.data && typeof data.data === "object") replaceProgress(mergeProgress(readProgress(), data.data as Partial<Progress>));
   await flush();
 }
@@ -53,19 +54,21 @@ export function stopCloudSync() { stop?.(); stop = null; current = null; }
 
 /** Sign-out leaves no learner data behind for the next person on this device. */
 export async function flushAndForget() {
-  const id = current;
-  if (id && navigator.onLine) await push(id, readProgress());
+  const id = localAccountId();
+  if (id && (!navigator.onLine || !(await push(id, readProgress())))) throw new Error("Liga a internet para guardar o teu progresso na nuvem antes de sair. Os teus dados continuam seguros nesta conta.");
+  await purgeVoiceDatabase(id);
+  await purgeVoiceDatabase(null, true);
   stopCloudSync();
-  localStorage.removeItem(OWNER);
-  replaceProgress({ ...DEFAULT, locale: readProgress().locale });
+  forgetLocalAccount();
 }
 
 /** Session check that keeps working offline: validate with the server when online, trust the saved session otherwise. */
 export async function signedInUserId(): Promise<string | null> {
   const { data } = await supabase.auth.getSession();
-  if (!data.session) return null;
-  if (typeof navigator !== "undefined" && !navigator.onLine) return data.session.user.id;
+  if (!data.session) { activateLocalAccount(null); return null; }
+  if (typeof navigator !== "undefined" && !navigator.onLine) { activateLocalAccount(data.session.user.id); return data.session.user.id; }
   const { data: u, error } = await supabase.auth.getUser();
-  if (u.user) return u.user.id;
-  return error && /fetch|network/i.test(error.message) ? data.session.user.id : null;
+  const id = u.user?.id ?? (error && /fetch|network/i.test(error.message) ? data.session.user.id : null);
+  activateLocalAccount(id);
+  return id;
 }

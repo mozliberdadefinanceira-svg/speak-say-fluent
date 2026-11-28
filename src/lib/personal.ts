@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { Locale, Word } from "./content";
 import { normalize, recognitionAlternatives } from "./speech";
+import { accountKey, subscribeAccount } from "./local-account";
 
 export type PersonalItem = Word & { custom?: boolean };
 
@@ -23,11 +24,12 @@ const WARMUP_KEY = "nanolingo:warmup-day:v1";
 const listeners = new Set<() => void>();
 let customCache: PersonalItem[] | null = null;
 let itemsCache: PersonalItem[] | null = null;
+subscribeAccount(() => { customCache = null; itemsCache = null; notify(); });
 
 function readCustom(): PersonalItem[] {
   if (customCache) return customCache;
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(CUSTOM_KEY) || "[]");
+    const value: unknown = JSON.parse(localStorage.getItem(accountKey(CUSTOM_KEY)) || "[]");
     customCache = Array.isArray(value)
       ? value.filter((item): item is PersonalItem => !!item && typeof item === "object" &&
           "id" in item && "en" in item && "pt" in item &&
@@ -58,7 +60,7 @@ export function usePersonalItems() {
 
 export function addPersonalItem(item: PersonalItem) {
   const next = [...readCustom(), withRecognitionVariants({ ...item, custom: true })];
-  localStorage.setItem(CUSTOM_KEY, JSON.stringify(next));
+  localStorage.setItem(accountKey(CUSTOM_KEY), JSON.stringify(next));
   customCache = next;
   itemsCache = [...DEFAULT_PERSONAL_ITEMS, ...next];
   notify();
@@ -66,14 +68,14 @@ export function addPersonalItem(item: PersonalItem) {
 
 export function removePersonalItem(id: string) {
   const next = readCustom().filter((item) => item.id !== id);
-  localStorage.setItem(CUSTOM_KEY, JSON.stringify(next));
+  localStorage.setItem(accountKey(CUSTOM_KEY), JSON.stringify(next));
   customCache = next;
   itemsCache = [...DEFAULT_PERSONAL_ITEMS, ...next];
   notify();
 }
 
 export function clearCustomPersonalItems() {
-  localStorage.removeItem(CUSTOM_KEY);
+  localStorage.removeItem(accountKey(CUSTOM_KEY));
   customCache = [];
   itemsCache = DEFAULT_PERSONAL_ITEMS;
   notify();
@@ -141,9 +143,9 @@ export function dailyPersonalItems(items: PersonalItem[], day = localDay()): Per
   return [items[start]!, items[(start + 1) % items.length]!];
 }
 
-export const warmupDue = () => localStorage.getItem(WARMUP_KEY) !== localDay();
-export function finishWarmup() { localStorage.setItem(WARMUP_KEY, localDay()); }
-export function dismissWarmup() { localStorage.setItem(WARMUP_KEY, localDay()); }
+export const warmupDue = () => localStorage.getItem(accountKey(WARMUP_KEY)) !== localDay();
+export function finishWarmup() { localStorage.setItem(accountKey(WARMUP_KEY), localDay()); }
+export function dismissWarmup() { localStorage.setItem(accountKey(WARMUP_KEY), localDay()); }
 
 export function personalName(item: PersonalItem, locale: Locale) {
   return locale === "br" && item.br ? item.br : item.pt;

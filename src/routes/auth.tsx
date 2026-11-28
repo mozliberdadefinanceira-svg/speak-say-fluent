@@ -1,7 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { COUNTRIES, authPassword, countryOf, limitNationalPhone, maxPhoneDigits, phoneLogin, validEmail, validPhone } from "@/lib/account";
+import { COUNTRIES, authPassword, countryOf, limitNationalPhone, maxPhoneDigits, phoneLogin } from "@/lib/account";
+import { authFormSchema } from "@/lib/auth-validation";
+import { activateLocalAccount } from "@/lib/local-account";
+import { Mascot } from "@/components/Mentor";
 import { update } from "@/lib/progress";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,11 +74,8 @@ function AuthPage() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError("");
-    if (mode === "signup" && !name.trim()) return setError("Escreve o teu nome.");
-    if (method === "phone" && !validPhone(contact, c)) return setError(`Confirma o celular: em ${c.name}, usa ${c.phoneLengths.join(" ou ")} dígitos, sem o indicativo +${c.dial}.`);
-    if (method === "email" && !validEmail(contact)) return setError("Confirma o e-mail.");
-    if (!password) return setError("Escreve uma palavra-passe.");
-    if (mode === "signup" && password !== confirmPw) return setError("As palavras-passe não são iguais.");
+    const result = authFormSchema.safeParse({ mode, method, country, name, contact, password, confirmPw });
+    if (!result.success) return setError(result.error.issues.map((issue) => issue.message).join(" "));
     if (!navigator.onLine) return setError("Precisas de internet ou dados móveis para entrar pela primeira vez.");
     const login = method === "phone" ? phoneLogin(contact, c.dial) : contact.trim().toLowerCase();
     setBusy(true);
@@ -84,13 +84,16 @@ function AuthPage() {
         const { data, error: err } = await supabase.auth.signUp({ email: login, password: authPassword(password), options: { emailRedirectTo: window.location.origin, data: { name: name.trim(), country, contact_method: method } } });
         if (err) return setError(/registered|exists/i.test(err.message) ? "Esta conta já existe. Toca em “Já tenho conta” para entrar." : "Não foi possível criar a conta. Tenta de novo.");
         if (!data.session) return setError("Conta criada. Toca em “Já tenho conta” para entrar.");
+        activateLocalAccount(data.session.user.id);
         update((p) => ({ ...p, locale: c.locale }));
       } else {
-        const { error: err } = await supabase.auth.signInWithPassword({ email: login, password: authPassword(password) });
+        const { data, error: err } = await supabase.auth.signInWithPassword({ email: login, password: authPassword(password) });
         if (err) return setError(method === "phone" ? "Número ou palavra-passe incorretos. Confirma também o país." : "E-mail ou palavra-passe incorretos.");
+        if (data.user) activateLocalAccount(data.user.id);
       }
       await nav({ to: mode === "signup" ? "/boas-vindas" : "/", replace: true });
-    } finally { setBusy(false); }
+    } catch { setError("Não consegui ligar à tua conta. Verifica a internet e tenta novamente."); }
+    finally { setBusy(false); }
   }
 
   const tab = (on: boolean) => `flex-1 rounded-xl py-2.5 text-sm font-bold ${on ? "bg-card text-primary shadow-sm" : "text-muted-foreground"}`;
@@ -99,6 +102,10 @@ function AuthPage() {
       <div className="mb-6">
         <p className="font-display text-4xl font-bold text-primary">NanoLingo</p>
         <p className="mt-1 text-sm font-semibold text-muted-foreground">A tua voz. O teu inglês. O teu progresso.</p>
+      </div>
+      <div className="mb-8 flex flex-col items-center gap-4 py-4 text-center">
+        <Mascot crop="full" className="h-60 w-48" />
+        <div className="max-w-xs"><p className="font-display text-xl font-bold text-primary">Vamos escrever a tua história?</p><p className="mt-2 text-sm text-muted-foreground">O meu caderno e eu estamos contigo.</p></div>
       </div>
 
       {stage === "country" ? (
@@ -133,9 +140,9 @@ function AuthPage() {
           </div>
           <h1 className="mb-1 font-display text-2xl font-bold">{mode === "signup" ? "Agora, os teus dados" : "Bem-vindo de volta!"}</h1>
           <p className="mb-4 text-sm text-muted-foreground">{mode === "signup" ? "Começa pelo teu nome." : "Entra para continuar de onde paraste."}</p>
-          <form onSubmit={submit} className="space-y-4 rounded-3xl border-2 border-border bg-card p-5">
+          <form onSubmit={submit} noValidate className="space-y-4 rounded-3xl border-2 border-border bg-card p-5">
             {mode === "signup" && (
-              <div className="space-y-1.5"><Label htmlFor="name">O teu nome</Label><Input id="name" autoComplete="name" autoFocus value={name} onChange={(e) => setName(e.target.value)} className="h-11" /></div>
+              <div className="space-y-1.5"><Label htmlFor="name">O teu nome</Label><Input id="name" required maxLength={80} autoComplete="name" autoFocus value={name} onChange={(e) => setName(e.target.value)} className="h-11" /></div>
             )}
             <div className="flex gap-1 rounded-2xl bg-muted p-1" role="group" aria-label="Entrar com">
               <button type="button" className={tab(method === "phone")} aria-pressed={method === "phone"} onClick={() => { setMethod("phone"); setContact(""); setError(""); }}>📱 Celular</button>
@@ -148,6 +155,7 @@ function AuthPage() {
                   <span className="flex h-11 shrink-0 items-center gap-1.5 rounded-md border border-input bg-muted px-3 text-sm font-bold" aria-label={`${c.name}, indicativo mais ${c.dial}`}><span aria-hidden="true">{c.flag}</span> +{c.dial}</span>
                   <Input
                     id="contact"
+                    required
                     type="tel"
                     inputMode="numeric"
                     pattern="[0-9]*"
@@ -163,13 +171,13 @@ function AuthPage() {
                 <p id="phone-help" className="text-xs font-semibold text-muted-foreground">{c.phoneLengths.join(" ou ")} dígitos, sem o +{c.dial} · {contact.length}/{phoneLimit}</p>
               </div>
             ) : (
-              <div className="space-y-1.5"><Label htmlFor="contact">E-mail</Label><Input id="contact" type="email" autoComplete="email" value={contact} onChange={(e) => setContact(e.target.value)} className="h-11" /></div>
+              <div className="space-y-1.5"><Label htmlFor="contact">E-mail</Label><Input id="contact" required maxLength={255} type="email" autoComplete="email" value={contact} onChange={(e) => setContact(e.target.value)} className="h-11" /></div>
             )}
             <div className="space-y-1.5"><Label htmlFor="password">Palavra-passe</Label>
-              <div className="relative"><Input id="password" type={showPw ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 pr-12" />
+              <div className="relative"><Input id="password" required type={showPw ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 pr-12" />
                 <button type="button" onClick={() => setShowPw(!showPw)} aria-label={showPw ? "Ocultar palavra-passe" : "Mostrar palavra-passe"} className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted-foreground">{showPw ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}</button></div></div>
             {mode === "signup" && (
-              <div className="space-y-1.5"><Label htmlFor="confirm">Confirmar palavra-passe</Label><Input id="confirm" type={showPw ? "text" : "password"} autoComplete="new-password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} className="h-11" />
+              <div className="space-y-1.5"><Label htmlFor="confirm">Confirmar palavra-passe</Label><Input id="confirm" required type={showPw ? "text" : "password"} autoComplete="new-password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} className="h-11" />
                 {confirmPw && confirmPw !== password && <p className="text-xs font-semibold text-destructive">Ainda não são iguais.</p>}</div>
             )}
             {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-semibold text-destructive">{error}</p>}

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ALL_WORDS } from "@/lib/content";
 import { bookWords } from "@/lib/mentor";
 import { DEFAULT } from "@/lib/progress";
+import { accountKey } from "@/lib/local-account";
 
 describe("mentor notebook", () => {
   it("includes practiced and pinned vocabulary without duplicates", () => {
@@ -15,7 +16,7 @@ describe("mentor notebook", () => {
     localStorage.clear(); vi.resetModules();
     const progress = await import("@/lib/progress");
     progress.update((p) => ({ ...p, mentorNote: "My name is Ana — apresentar-me" }));
-    expect(JSON.parse(localStorage.getItem("nanolingo:v1") ?? "{}").mentorNote).toBe("My name is Ana — apresentar-me");
+    expect(JSON.parse(localStorage.getItem(accountKey("nanolingo:v1")) ?? "{}").mentorNote).toBe("My name is Ana — apresentar-me");
     vi.resetModules();
     expect((await import("@/lib/progress")).readProgress().mentorNote).toBe("My name is Ana — apresentar-me");
   });

@@ -15,6 +15,8 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { registerOffline } from "../lib/pwa";
 import { supabase } from "@/integrations/supabase/client";
 import { startCloudSync, stopCloudSync } from "../lib/cloud-sync";
+import { activateLocalAccount, forgetLocalAccount, localAccountId } from "../lib/local-account";
+import { purgeVoiceDatabase } from "../lib/voice-capsules";
 
 function NotFoundComponent() {
   return (
@@ -131,9 +133,18 @@ function RootComponent() {
   useEffect(() => { void registerOffline(); }, []);
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session?.user && (event === "INITIAL_SESSION" || event === "SIGNED_IN")) void startCloudSync(session.user.id);
+      if (session?.user && (event === "INITIAL_SESSION" || event === "SIGNED_IN")) {
+        if (localAccountId() !== session.user.id) { queryClient.clear(); activateLocalAccount(session.user.id); }
+        // Defer Cloud calls outside the auth callback's session lock.
+        setTimeout(() => { if (localAccountId() === session.user.id) void startCloudSync(session.user.id); }, 0);
+      }
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      if (event === "SIGNED_OUT") stopCloudSync();
+      if (event === "SIGNED_OUT") {
+        const owner = localAccountId();
+        stopCloudSync(); forgetLocalAccount(); queryClient.clear();
+        void purgeVoiceDatabase(owner).catch(() => undefined);
+        void purgeVoiceDatabase(null, true).catch(() => undefined);
+      }
       void router.invalidate();
       if (event !== "SIGNED_OUT") void queryClient.invalidateQueries();
     });

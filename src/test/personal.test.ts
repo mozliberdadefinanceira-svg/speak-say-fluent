@@ -5,6 +5,7 @@ import {
 } from "@/lib/personal";
 import { enAnswers, ptAnswers } from "@/lib/content";
 import { matchKind } from "@/lib/speech";
+import { accountKey } from "@/lib/local-account";
 
 beforeEach(() => {
   localStorage.clear();
@@ -39,7 +40,7 @@ describe("personal objects", () => {
   });
 
   it("upgrades objects previously saved without alternatives", async () => {
-    localStorage.setItem("nanolingo:personal:v1", JSON.stringify([{ id: "old-key", pt: "Chave", en: "Key" }]));
+    localStorage.setItem(accountKey("nanolingo:personal:v1"), JSON.stringify([{ id: "old-key", pt: "Chave", en: "Key" }]));
     vi.resetModules();
     const { getPersonalItems } = await import("@/lib/personal");
     const item = getPersonalItems().find((value) => value.id === "old-key");

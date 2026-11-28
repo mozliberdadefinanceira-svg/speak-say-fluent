@@ -49,3 +49,11 @@
 - [x] Validar regras, segurança e fluxo do painel: 184 testes, liberação/revogação persistente e proteção contra promoção própria.
 - [x] Manter acesso liberado apenas como marcação, sem bloquear prática gratuita.
 - [ ] Designar mozliberdadefinanceira@gmail.com como administrador — conta ainda não cadastrada; aguarda o utilizador criar a conta.
+
+## Ducma008x
+- [ ] Isolar progresso, objetos e cápsulas por conta e limpar dados no logout.
+- [ ] Reforçar campos obrigatórios do cadastro e destacar administração para administradores.
+- [ ] Simplificar o início e recolher a trilha completa numa consulta opcional.
+- [ ] Destacar a arte oficial de corpo inteiro no cadastro, boas-vindas e vitórias.
+- [ ] Testar isolamento e validar os fluxos no navegador.
+- [ ] Dar ao NanoLingo espaço de respiro, fundo limpo e presença confiante sem alterar a arte oficial.

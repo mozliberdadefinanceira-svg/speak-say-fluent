@@ -59,7 +59,7 @@ function Welcome() {
       <div className="mb-4 flex gap-2" aria-label={`Passo ${step + 1} de ${STEPS.length}`}>
         {STEPS.map((_, i) => <span key={i} className={`h-2 flex-1 rounded-full transition-colors ${i <= step ? "bg-primary" : "bg-muted"}`} />)}
       </div>
-      <Mentor key={`${step}-${chosen?.id ?? "ask"}`} crop="half" message={message} say={message} emotion={chosen ? "success" : "ready"} reactionSeed={seed} celebrating={!!chosen && step === STEPS.length - 1} />
+      <Mentor key={`${step}-${chosen?.id ?? "ask"}`} crop="full" message={message} say={message} emotion={chosen ? "success" : "ready"} reactionSeed={seed} celebrating={!!chosen && step === STEPS.length - 1} />
       <h1 className="mb-4 mt-4 font-display text-2xl font-bold">{s.ask}</h1>
       <div className="grid grid-cols-2 gap-3">
         {s.options.map((o) => {

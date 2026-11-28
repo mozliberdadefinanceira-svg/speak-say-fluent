@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { type Locale, LEVELS, levelWords } from "./content";
 import type { RewardCollection } from "./rewards";
+import { accountKey, subscribeAccount } from "./local-account";
 
 export type WordStat = { correct: number; wrong: number; streak: number; status: "green" | "yellow" | "red"; box?: number; due?: string };
 
@@ -31,15 +32,16 @@ const KEY = "nanolingo:v1";
 export const DEFAULT: Progress = { locale: "mz", xp: 0, streakDays: 0, lastDay: null, words: {}, topicsDone: [], examsPassed: [] };
 let cache: Progress | null = null;
 const subs = new Set<() => void>();
+subscribeAccount(() => { cache = null; subs.forEach((s) => s()); });
 
 function read(): Progress {
   if (cache) return cache;
-  try { cache = { ...DEFAULT, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { cache = DEFAULT; }
-  return cache!;
+  try { cache = { ...DEFAULT, ...JSON.parse(localStorage.getItem(accountKey(KEY)) || "{}") }; } catch { cache = DEFAULT; }
+  return cache ?? DEFAULT;
 }
 export function update(fn: (p: Progress) => Progress) {
   cache = fn(read());
-  localStorage.setItem(KEY, JSON.stringify(cache));
+  localStorage.setItem(accountKey(KEY), JSON.stringify(cache));
   subs.forEach((s) => s());
 }
 export const subscribeProgress = (cb: () => void) => { subs.add(cb); return () => { subs.delete(cb); }; };

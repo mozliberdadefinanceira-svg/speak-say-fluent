@@ -1,4 +1,4 @@
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { signedInUserId } from "@/lib/cloud-sync";
 import { formatSpoken } from "@/lib/warmth";
 import { useEffect, useState } from "react";
@@ -14,6 +14,7 @@ import { speak } from "@/lib/speech";
 import { Mentor } from "@/components/Mentor";
 import { mentorLine } from "@/lib/mentor";
 import { AudioInstruction } from "@/components/AudioInstruction";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/")({
   head: () => ({ meta: [
@@ -34,16 +35,16 @@ export const Route = createFileRoute("/")({
 function Home() {
   const p = useProgress();
   const [showWarmup, setShowWarmup] = useState(false);
-  const nav = useNavigate();
+  const [showClasses, setShowClasses] = useState(false);
   useEffect(() => {
     const q = readProgress();
-    if (!q.onboarded && q.xp === 0 && q.topicsDone.length === 0) { void nav({ to: "/missao" }); return; }
-    setShowWarmup(warmupDue());
+    setShowWarmup((q.topicsDone.length > 0 || Object.keys(q.words).length > 0) && warmupDue());
   }, []);
   const allTopics = LEVELS.flatMap((l) => l.topics);
   const current = allTopics.find((t) => topicUnlocked(p, t.id) && !p.topicsDone.includes(t.id));
   const nextExam = LEVELS.find((l) => levelUnlocked(p, l.n) && !p.examsPassed.includes(l.n))?.n;
-  const activeLevel = current ? LEVELS.find((l) => l.topics.some((t) => t.id === current.id))!.n : nextExam;
+  const activeLevel = current ? LEVELS.find((l) => l.topics.some((t) => t.id === current.id))?.n : nextExam;
+  const firstLesson = p.topicsDone.length === 0 && Object.keys(p.words).length === 0;
   const review = Object.entries(p.words).filter(([, s]) => s.status === "red").length;
   const finished = !current && !nextExam;
 
@@ -72,8 +73,8 @@ function Home() {
           <span className="text-sm text-muted-foreground">{spokenToday(p) > 0 ? "Que orgulho! Cada segundo em voz alta conta." : "Diz a primeira palavra do dia — estamos contigo."}</span></span>
       </div>
 
-      <section className="mb-8 rounded-3xl bg-primary p-6 text-primary-foreground shadow-[var(--shadow-pop)]">
-        <p className="text-sm font-semibold opacity-80">Hoje para você</p>
+      <section className="mb-6 border-y-2 border-primary/30 py-6">
+        <p className="text-sm font-bold text-primary">{firstLesson ? "Comece por aqui" : `Classe ${activeLevel ?? 10} · O teu próximo passo`}</p>
         <h2 className="mt-1 font-display text-2xl font-bold leading-tight">
           {current ? `${current.emoji} ${topicLabel(current)}` : finished ? "Trilha concluída!" : "Hora do exame!"}
         </h2>
@@ -82,9 +83,9 @@ function Home() {
           {review > 0 && ` · ${review} para rever`}
         </p>
         {current ? (
-          <Link to="/licao/$id" params={{ id: current.id }} className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-card px-5 py-3 font-bold text-primary">
-            <Play className="h-5 w-5" /> Continuar
-          </Link>
+          <Button asChild className="mt-4 h-auto w-full whitespace-normal py-4 text-base font-bold"><Link to="/licao/$id" params={{ id: current.id }}>
+            <Play className="h-5 w-5" /> {firstLesson ? "Começar minha 1ª lição" : "Continuar a próxima lição"}
+          </Link></Button>
         ) : finished ? (
           <Link to="/jogos" className="mt-4 inline-flex items-center gap-2 rounded-2xl bg-card px-5 py-3 font-bold text-primary">
             <Play className="h-5 w-5" /> Praticar nos jogos
@@ -112,15 +113,16 @@ function Home() {
       <Link to="/voz" className="mb-6 flex items-center gap-3 border-y border-border py-4"><span className="text-2xl" aria-hidden="true">🎙️</span><span className="min-w-0"><b className="block font-display text-lg">Cápsula da Minha Voz</b><span className="text-sm text-muted-foreground">A tua primeira tentativa e a voz de agora</span></span></Link>
 
       <div className="mb-5">
-        <h2 className="font-display text-2xl font-bold">A tua trilha completa</h2>
-        <p className="text-sm text-muted-foreground">10 etapas · 60 temas · 360 expressões úteis. Abre qualquer etapa para ver o que vais aprender.</p>
+        <Button variant="outline" onClick={() => setShowClasses(!showClasses)} aria-expanded={showClasses} aria-controls="classes-list" className="h-auto w-full whitespace-normal py-3"><ChevronDown className={showClasses ? "rotate-180" : ""} />{showClasses ? "Recolher Classes e temas" : "Ver todas as Classes e temas"}</Button>
+        <h2 className="mt-5 font-display text-2xl font-bold">{showClasses ? "Todas as Classes" : `A tua Classe ${activeLevel ?? 10}`}</h2>
+        {showClasses && <p className="text-sm text-muted-foreground">10 Classes · 60 temas · 360 expressões úteis.</p>}
       </div>
 
-      {LEVELS.map((l) => {
+      <div id="classes-list">{LEVELS.filter((l) => showClasses || l.n === (activeLevel ?? 10)).map((l) => {
         const open = levelUnlocked(p, l.n);
         const mastery = levelMastery(p, l.n);
         return (
-          <details key={l.n} open={l.n === activeLevel} className="group mb-4 overflow-hidden rounded-3xl border-2 border-border bg-card">
+          <details key={l.n} className="group mb-4 overflow-hidden rounded-3xl border-2 border-border bg-card">
             <summary className="flex cursor-pointer list-none items-center gap-3 p-4">
               <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl font-display text-lg font-bold ${open ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
                 {open ? l.n : <Lock className="h-4 w-4" />}
@@ -167,7 +169,7 @@ function Home() {
             </div>
           </details>
         );
-      })}
+      })}</div>
       {showWarmup && <WarmupCard onDismiss={() => { dismissWarmup(); setShowWarmup(false); }} />}
     </Shell>
   );
