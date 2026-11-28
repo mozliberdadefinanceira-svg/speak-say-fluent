@@ -94,15 +94,21 @@ export function matchKind(heard: string[], accepted: string[]): MatchKind {
 }
 
 let speechRun = 0;
+const waitingVoices = new Set<() => void>();
+
+function newSpeechRun() {
+  speechRun++;
+  waitingVoices.forEach((stop) => stop());
+  waitingVoices.clear();
+  return speechRun;
+}
 
 function americanVoice(synth: SpeechSynthesis, lang: string) {
   const voices = synth.getVoices();
-  if (lang.startsWith("en"))
-    return voices.find((voice) => voice.lang.replace("_", "-") === "en-US") ??
-      voices.find((voice) => voice.lang.startsWith("en-US")) ??
-      voices.find((voice) => voice.lang.startsWith("en"));
-  return voices.find((voice) => voice.lang.replace("_", "-").toLowerCase() === lang.toLowerCase()) ??
-    voices.find((voice) => voice.lang.startsWith(lang.slice(0, 2)));
+  const tag = (voice: SpeechSynthesisVoice) => voice.lang.replace(/_/g, "-").toLowerCase();
+  const requested = lang.toLowerCase();
+  return voices.find((voice) => tag(voice) === requested) ??
+    voices.find((voice) => tag(voice).split("-")[0] === requested.split("-")[0]);
 }
 
 function utterance(text: string, synth: SpeechSynthesis, rate: number, lang = "en-US") {
@@ -110,25 +116,57 @@ function utterance(text: string, synth: SpeechSynthesis, rate: number, lang = "e
   u.lang = lang;
   u.rate = rate;
   const voice = americanVoice(synth, lang);
-  if (voice) u.voice = voice;
+  if (voice) { u.voice = voice; u.lang = voice.lang.replace(/_/g, "-"); }
   return u;
+}
+
+/** Portuguese must never fall through to the device's default English voice. */
+function queueSpeech(synth: SpeechSynthesis, audio: SpeechSynthesisUtterance, run: number) {
+  const portuguese = audio.lang.toLowerCase().startsWith("pt");
+  const play = () => {
+    if (run !== speechRun) return false;
+    const voice = americanVoice(synth, audio.lang);
+    if (portuguese && !voice) return false;
+    if (voice) { audio.voice = voice; audio.lang = voice.lang.replace(/_/g, "-"); }
+    if (portuguese) window.dispatchEvent(new CustomEvent("nanolingo:portuguese-voice", { detail: true }));
+    synth.speak(audio);
+    return true;
+  };
+  if (play()) return;
+  let timer: ReturnType<typeof setTimeout>;
+  const cleanup = () => {
+    clearTimeout(timer);
+    synth.removeEventListener("voiceschanged", ready);
+    waitingVoices.delete(cleanup);
+  };
+  const ready = () => { if (run !== speechRun || play()) cleanup(); };
+  // Voices can arrive after hydration, especially on Android. Preserve other listeners.
+  synth.addEventListener("voiceschanged", ready);
+  waitingVoices.add(cleanup);
+  timer = setTimeout(() => {
+    cleanup();
+    if (run !== speechRun || play()) return;
+    // Keep the visible guidance; do not substitute an English voice or skip into an example.
+    window.dispatchEvent(new CustomEvent("nanolingo:portuguese-voice", { detail: false }));
+  }, 5000);
+  ready();
 }
 
 export function speak(text: string, opts: { slow?: boolean; lang?: string } = {}) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   const synth = window.speechSynthesis;
-  const run = ++speechRun;
+  const run = newSpeechRun();
   synth.cancel();
   synth.resume();
   if (run !== speechRun) return;
-  synth.speak(utterance(text, synth, opts.slow ? 0.55 : 0.95, opts.lang));
+  queueSpeech(synth, utterance(text, synth, opts.slow ? 0.55 : 0.95, opts.lang), run);
 }
 
 export type SpokenPart = { text: string; lang: string; slow?: boolean };
 export const speechRevision = () => speechRun;
 
 export function cancelSpeech() {
-  speechRun++;
+  newSpeechRun();
   if (typeof window !== "undefined") window.speechSynthesis?.cancel();
 }
 
@@ -136,7 +174,7 @@ export function cancelSpeech() {
 export function speakSequence(parts: SpokenPart[]): () => void {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return () => {};
   const synth = window.speechSynthesis;
-  const run = ++speechRun;
+  const run = newSpeechRun();
   synth.cancel(); synth.resume();
   const next = (index: number) => {
     if (run !== speechRun) return;
@@ -144,10 +182,10 @@ export function speakSequence(parts: SpokenPart[]): () => void {
     if (!part) return;
     const audio = utterance(part.text, synth, part.slow ? 0.55 : 0.95, part.lang);
     audio.onend = () => next(index + 1);
-    synth.speak(audio);
+    queueSpeech(synth, audio, run);
   };
   next(0);
-  return () => { if (run === speechRun) { speechRun++; synth.cancel(); } };
+  return () => { if (run === speechRun) cancelSpeech(); };
 }
 
 export type PlaybackMode = "normal" | "paused" | "ultraSlow";
@@ -167,7 +205,7 @@ export function speakGuided(text: string, opts: {
     return () => {};
   }
   const synth = window.speechSynthesis;
-  const run = ++speechRun;
+  const run = newSpeechRun();
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const words = text.trim().split(/\s+/).filter(Boolean);
   const active = () => run === speechRun;
@@ -183,10 +221,9 @@ export function speakGuided(text: string, opts: {
     opts.onEnd();
   };
   const stop = () => {
-    if (run === speechRun) speechRun++;
+    if (run === speechRun) cancelSpeech();
     timers.forEach(clearTimeout);
     timers.clear();
-    synth.cancel();
   };
 
   // No delayed warmup: cancel, resume and queue the first utterance synchronously.
@@ -200,10 +237,12 @@ export function speakGuided(text: string, opts: {
     const nextWord = () => {
       if (!active() || index >= words.length) { finish(); return; }
       opts.onWord(index);
-      const u = utterance(words[index]!, synth, ultra ? ULTRA_SLOW_RATE : 0.72);
+      const word = words[index];
+      if (!word) { finish(); return; }
+      const u = utterance(word, synth, ultra ? ULTRA_SLOW_RATE : 0.72);
       u.onend = () => { index++; later(nextWord, ultra ? ULTRA_SLOW_PAUSE_MS : 140); };
       u.onerror = finish;
-      synth.speak(u);
+      queueSpeech(synth, u, run);
     };
     nextWord();
   } else {
@@ -227,7 +266,7 @@ export function speakGuided(text: string, opts: {
     u.onend = finish;
     u.onerror = finish;
     opts.onWord(0);
-    synth.speak(u);
+    queueSpeech(synth, u, run);
   }
   return stop;
 }

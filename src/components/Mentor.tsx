@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } 
 import { MASCOT_ASSETS, bookWords, mentorLine, mentorVoiceOn, type MentorLine } from "@/lib/mentor";
 import { ptOf } from "@/lib/content";
 import { useProgress, update } from "@/lib/progress";
-import { speak } from "@/lib/speech";
+import { speak, speakSequence, speechLang, speechRevision } from "@/lib/speech";
 import { pronunciationGuide } from "@/lib/pronunciation";
 import { explanations } from "@/lib/explain";
 import { cn } from "@/lib/utils";
@@ -26,7 +26,23 @@ export function Mentor({ welcome = false, message, celebrating = false, crop = "
   const hello: MentorLine = mentorLine("welcome", seed);
   const book = mentorLine("book", seed);
   const voice = mentorVoiceOn(p);
-  useEffect(() => { if (say && voice) { const t = setTimeout(() => speak(say), 400); return () => clearTimeout(t); } return undefined; }, [say, voice]);
+  const lang = speechLang("pt", p.locale);
+  const spokenLine = welcome ? hello.pt : say;
+  useEffect(() => {
+    if (!spokenLine || !voice) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stop: (() => void) | undefined;
+    const begin = () => {
+      window.removeEventListener("pointerdown", begin);
+      const revision = speechRevision();
+      timer = setTimeout(() => {
+        if (speechRevision() === revision) stop = speakSequence([{ text: spokenLine, lang }]);
+      }, 400);
+    };
+    if (navigator.userActivation?.hasBeenActive) begin();
+    else window.addEventListener("pointerdown", begin, { once: true });
+    return () => { clearTimeout(timer); window.removeEventListener("pointerdown", begin); stop?.(); };
+  }, [spokenLine, voice, lang]);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"words" | "notes" | "rules">("words");
   const [query, setQuery] = useState("");
@@ -36,7 +52,7 @@ export function Mentor({ welcome = false, message, celebrating = false, crop = "
   const filtered = words.filter((w) => `${w.en} ${ptOf(w, p.locale)}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   const rules = [...new Set(words.flatMap((w) => explanations(w.en)))];
 
-  return <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (value) { setNote(p.mentorNote ?? ""); setSaved(false); if (voice) speak(book.en); } }}>
+  return <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (value) { setNote(p.mentorNote ?? ""); setSaved(false); if (voice) speak(book.pt, { lang }); } }}>
     <div className={cn("flex items-center", welcome ? "mb-6 gap-3 py-2" : "gap-2 py-1")}>
       <DialogTrigger asChild>
         <Button variant="ghost" title="Abrir o livro B2" aria-label="Abrir o livro B2 do NanoLingo"
@@ -49,8 +65,8 @@ export function Mentor({ welcome = false, message, celebrating = false, crop = "
           <div className="mentor-bubble border border-primary/20 bg-secondary px-4 py-3">
             <p className="font-display text-xl font-bold">{hello.pt}</p>
             <p className="mt-1 text-sm text-muted-foreground">A tua voz tem lugar aqui. Um passo de cada vez!</p>
-            <Button variant="ghost" size="sm" onClick={() => speak(hello.en)} aria-label="Ouvir boas-vindas em inglês" className="mt-2 px-0 text-primary">
-              <Volume2 /> {hello.en}
+            <Button variant="ghost" size="sm" onClick={() => speak(hello.pt, { lang })} aria-label="Ouvir boas-vindas em português" className="mt-2 px-0 text-primary">
+              <Volume2 /> Ouvir boas-vindas
             </Button>
           </div>
           <DialogTrigger asChild><Button variant="link" size="sm" className="mt-1 px-0"><BookOpen /> Meu livro B2</Button></DialogTrigger>

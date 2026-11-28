@@ -13,7 +13,7 @@ export function Celebrate({ emoji = "🎉", title, stats, children, seed = 0 }: 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
       <Confetti />
-      <Mentor crop="full" celebrating message={line.pt} say={line.en} />
+      <Mentor crop="full" celebrating message={line.pt} say={line.pt} />
       <span className="animate-flame-pop text-5xl" aria-hidden="true">{emoji}</span>
       <h2 className="font-display text-3xl font-bold">{title}</h2>
       <p className="font-semibold text-primary">{cheer(seed)}</p>

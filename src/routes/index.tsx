@@ -57,7 +57,7 @@ function Home() {
 
       {p.streakDays >= 2 && p.streakCelebrated !== p.streakDays ? (() => { const line = mentorLine("streak", p.streakDays); return (
         <div role="status" className="mb-4 rounded-3xl border-2 border-accent bg-accent/15 p-4 text-center">
-          <Mentor crop="half" celebrating message={`🔥 ${p.streakDays} ${line.pt}`} say={line.en} />
+          <Mentor crop="half" celebrating message={`🔥 ${p.streakDays} ${line.pt}`} say={`${p.streakDays} ${line.pt}`} />
           <button onClick={() => update((q) => ({ ...q, streakCelebrated: q.streakDays }))} className="mt-2 w-full rounded-2xl bg-primary py-3 font-bold text-primary-foreground">Obrigado, NanoLingo!</button>
         </div>); })() : <Mentor welcome />}
 
