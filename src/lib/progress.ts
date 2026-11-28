@@ -24,6 +24,7 @@ export type Progress = {
   guidanceVoice?: boolean;
   guidesSeen?: string[];
   rewards?: RewardCollection;
+  profile?: { reason: string; dailyMinutes: number; level: string };
 };
 
 const KEY = "nanolingo:v1";

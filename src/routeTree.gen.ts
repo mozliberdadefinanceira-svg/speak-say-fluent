@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAquecimentoRouteImport } from './routes/_authenticated/aquecimento'
+import { Route as AuthenticatedBoasVindasRouteImport } from './routes/_authenticated/boas-vindas'
 import { Route as AuthenticatedCoisasRouteImport } from './routes/_authenticated/coisas'
 import { Route as AuthenticatedDefinicoesRouteImport } from './routes/_authenticated/definicoes'
 import { Route as AuthenticatedDialogosRouteImport } from './routes/_authenticated/dialogos'
@@ -46,6 +47,11 @@ const AuthenticatedAquecimentoRoute =
     path: '/aquecimento',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedBoasVindasRoute = AuthenticatedBoasVindasRouteImport.update({
+  id: '/boas-vindas',
+  path: '/boas-vindas',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCoisasRoute = AuthenticatedCoisasRouteImport.update({
   id: '/coisas',
   path: '/coisas',
@@ -113,6 +119,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/aquecimento': typeof AuthenticatedAquecimentoRoute
+  '/boas-vindas': typeof AuthenticatedBoasVindasRoute
   '/coisas': typeof AuthenticatedCoisasRoute
   '/definicoes': typeof AuthenticatedDefinicoesRoute
   '/dialogos': typeof AuthenticatedDialogosRoute
@@ -130,6 +137,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/aquecimento': typeof AuthenticatedAquecimentoRoute
+  '/boas-vindas': typeof AuthenticatedBoasVindasRoute
   '/coisas': typeof AuthenticatedCoisasRoute
   '/definicoes': typeof AuthenticatedDefinicoesRoute
   '/dialogos': typeof AuthenticatedDialogosRoute
@@ -149,6 +157,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/_authenticated/aquecimento': typeof AuthenticatedAquecimentoRoute
+  '/_authenticated/boas-vindas': typeof AuthenticatedBoasVindasRoute
   '/_authenticated/coisas': typeof AuthenticatedCoisasRoute
   '/_authenticated/definicoes': typeof AuthenticatedDefinicoesRoute
   '/_authenticated/dialogos': typeof AuthenticatedDialogosRoute
@@ -168,6 +177,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/aquecimento'
+    | '/boas-vindas'
     | '/coisas'
     | '/definicoes'
     | '/dialogos'
@@ -185,6 +195,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/aquecimento'
+    | '/boas-vindas'
     | '/coisas'
     | '/definicoes'
     | '/dialogos'
@@ -203,6 +214,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/_authenticated/aquecimento'
+    | '/_authenticated/boas-vindas'
     | '/_authenticated/coisas'
     | '/_authenticated/definicoes'
     | '/_authenticated/dialogos'
@@ -251,6 +263,13 @@ declare module '@tanstack/react-router' {
       path: '/aquecimento'
       fullPath: '/aquecimento'
       preLoaderRoute: typeof AuthenticatedAquecimentoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/boas-vindas': {
+      id: '/_authenticated/boas-vindas'
+      path: '/boas-vindas'
+      fullPath: '/boas-vindas'
+      preLoaderRoute: typeof AuthenticatedBoasVindasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/coisas': {
@@ -342,6 +361,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAquecimentoRoute: typeof AuthenticatedAquecimentoRoute
+  AuthenticatedBoasVindasRoute: typeof AuthenticatedBoasVindasRoute
   AuthenticatedCoisasRoute: typeof AuthenticatedCoisasRoute
   AuthenticatedDefinicoesRoute: typeof AuthenticatedDefinicoesRoute
   AuthenticatedDialogosRoute: typeof AuthenticatedDialogosRoute
@@ -358,6 +378,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAquecimentoRoute: AuthenticatedAquecimentoRoute,
+  AuthenticatedBoasVindasRoute: AuthenticatedBoasVindasRoute,
   AuthenticatedCoisasRoute: AuthenticatedCoisasRoute,
   AuthenticatedDefinicoesRoute: AuthenticatedDefinicoesRoute,
   AuthenticatedDialogosRoute: AuthenticatedDialogosRoute,

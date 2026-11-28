@@ -6,6 +6,7 @@ import { update } from "@/lib/progress";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Eye, EyeOff } from "lucide-react";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({ meta: [
@@ -30,6 +31,8 @@ function AuthPage() {
   const [name, setName] = useState("");
   const [contact, setContact] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPw, setConfirmPw] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const c = countryOf(country);
@@ -41,6 +44,7 @@ function AuthPage() {
     if (method === "phone" && !validPhone(contact, c.dial)) return setError("Confirma o número de celular.");
     if (method === "email" && !validEmail(contact)) return setError("Confirma o e-mail.");
     if (!password) return setError("Escreve uma palavra-passe.");
+    if (mode === "signup" && password !== confirmPw) return setError("As palavras-passe não são iguais.");
     if (!navigator.onLine) return setError("Precisas de internet ou dados móveis para entrar pela primeira vez.");
     const login = method === "phone" ? phoneLogin(contact, c.dial) : contact.trim().toLowerCase();
     setBusy(true);
@@ -54,7 +58,7 @@ function AuthPage() {
         const { error: err } = await supabase.auth.signInWithPassword({ email: login, password: authPassword(password) });
         if (err) return setError(method === "phone" ? "Número ou palavra-passe incorretos. Confirma também o país." : "E-mail ou palavra-passe incorretos.");
       }
-      await nav({ to: "/", replace: true });
+      await nav({ to: mode === "signup" ? "/boas-vindas" : "/", replace: true });
     } finally { setBusy(false); }
   }
 
@@ -84,7 +88,13 @@ function AuthPage() {
         ) : (
           <div className="space-y-1.5"><Label htmlFor="contact">E-mail</Label><Input id="contact" type="email" autoComplete="email" value={contact} onChange={(e) => setContact(e.target.value)} className="h-11" /></div>
         )}
-        <div className="space-y-1.5"><Label htmlFor="password">Palavra-passe</Label><Input id="password" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} className="h-11" /></div>
+        <div className="space-y-1.5"><Label htmlFor="password">Palavra-passe</Label>
+          <div className="relative"><Input id="password" type={showPw ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} className="h-11 pr-12" />
+            <button type="button" onClick={() => setShowPw(!showPw)} aria-label={showPw ? "Ocultar palavra-passe" : "Mostrar palavra-passe"} className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted-foreground">{showPw ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}</button></div></div>
+        {mode === "signup" && (
+          <div className="space-y-1.5"><Label htmlFor="confirm">Confirmar palavra-passe</Label><Input id="confirm" type={showPw ? "text" : "password"} autoComplete="new-password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} className="h-11" />
+            {confirmPw && confirmPw !== password && <p className="text-xs font-semibold text-destructive">Ainda não são iguais.</p>}</div>
+        )}
         {error && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm font-semibold text-destructive">{error}</p>}
         <Button type="submit" disabled={busy} className="h-12 w-full text-base font-bold">{busy ? "Um momento…" : mode === "signup" ? "Criar conta" : "Entrar"}</Button>
       </form>
