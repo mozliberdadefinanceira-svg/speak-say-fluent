@@ -82,3 +82,9 @@ describe("listening without internet", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("short word key", () => {
+  it.each(["ki", "kee", "kay", "qui", "Key."])("accepts %s for key", (h) => {
+    expect(matchKind([h], ["key"])).toBe("exact");
+  });
+});

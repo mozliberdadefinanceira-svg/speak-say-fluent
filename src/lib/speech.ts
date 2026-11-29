@@ -23,14 +23,14 @@ function lev(a: string, b: string) {
 
 /** Bounded, directional Web Speech transcriptions, not pronunciation teaching guides. */
 const RECOGNITION_VARIANTS: Record<string, string[]> = {
-  bed: ["bad", "bédi", "bedi"], key: ["ki", "kee", "qui"],
+  bed: ["bad", "bédi", "bedi", "bet", "bread"], key: ["ki", "kee", "qui", "kay", "kei", "quii", "kiy", "keys", "chi"],
   cama: ["calma", "chama"], chave: ["xave", "chavi", "xavi"],
   "cell phone": ["cellphone", "cel phone", "sel foun", "sell phone"],
   phone: ["fone", "foun"], water: ["woter", "uóter", "uóder", "wader"],
   telemovel: ["tele móvel", "telemovel"], celular: ["celula", "selular"],
   agua: ["água", "agua", "águah"],
   cup: ["cupi", "copi", "cap", "kup"], hi: ["rai", "hai", "rái", "high"], yes: ["iés", "ies", "yeah"],
-  no: ["nou", "know"], bus: ["bas", "bâs", "buss"], tea: ["ti", "tee"], milk: ["miuk", "milki"],
+  no: ["nou", "know"], bus: ["bas", "bâs", "buss"], tea: ["ti", "tee", "t", "tii"], milk: ["miuk", "milki"],
   rice: ["raice", "rais"], bag: ["bégui", "beg"], book: ["buk", "buqui"], car: ["car", "kar", "cár"],
   dog: ["dogui", "dóg"], cat: ["két", "kat", "quet"], sit: ["siti"], help: ["rélpi", "help me"],
   hot: ["hóti", "hóte"], bye: ["bai", "by", "buy"], name: ["neime", "neim"], home: ["roume", "houm"],
@@ -285,7 +285,7 @@ export const speechLang = (target: "en" | "pt", loc: Locale) =>
   target === "en" ? "en-US" : loc === "br" ? "pt-BR" : "pt-PT";
 
 export type ListenError = "no-speech" | "not-allowed" | "audio-capture" | "network" | "offline" | "language" | "unsupported" | "other";
-export type ListenOpts = { onInterim?: (text: string) => void; onSpeech?: (speaking: boolean) => void; onError?: (e: ListenError) => void; silenceMs?: number; maxMs?: number; startGraceMs?: number };
+export type ListenOpts = { onInterim?: (text: string) => void; onSpeech?: (speaking: boolean) => void; onError?: (e: ListenError) => void; onReady?: (ready: boolean) => void; silenceMs?: number; maxMs?: number; startGraceMs?: number };
 
 /** Joins each final segment's k-th alternative into whole-utterance alternatives. */
 export function combineAlternatives(segments: string[][]): string[] {
@@ -356,7 +356,7 @@ export function listen(lang: string, opts: ListenOpts = {}): { promise: Promise<
   rec.interimResults = true;
   rec.maxAlternatives = 5;
   const silenceMs = opts.silenceMs ?? 1800, maxMs = opts.maxMs ?? 15000, graceMs = opts.startGraceMs ?? START_GRACE_MS;
-  const t0 = Date.now();
+  let t0 = Date.now();
   let finals: string[][] = []; let interim: string[] = [];
   let silence: ReturnType<typeof setTimeout> | undefined;
   let stopped = false; let heardAny = false; let restarts = 0; let netRetries = 0;
@@ -366,13 +366,16 @@ export function listen(lang: string, opts: ListenOpts = {}): { promise: Promise<
   const promise = new Promise<string[]>((resolve) => {
     let done = false;
     const finish = () => {
-      if (done) return; done = true; clearTimeout(silence); clearTimeout(cap); opts.onSpeech?.(false);
+      if (done) return; done = true; clearTimeout(silence); clearTimeout(cap); opts.onSpeech?.(false); opts.onReady?.(false);
       release();
       const out = combineAlternatives(interim.length ? [...finals, interim] : finals);
       if (!out.length && lastErr) opts.onError?.(lastErr);
       else if (!out.length && !stopped) opts.onError?.("no-speech");
       resolve(out);
     };
+    // The phone's audio hardware takes 300-800 ms to open: only signal "speak now" once it really records.
+    rec.onstart = () => { t0 = Date.now(); opts.onReady?.(true); };
+    rec.onaudiostart = () => opts.onReady?.(true);
     rec.onspeechstart = () => { heardAny = true; opts.onSpeech?.(true); };
     rec.onsoundstart = () => opts.onSpeech?.(true);
     rec.onspeechend = () => opts.onSpeech?.(false);
@@ -396,7 +399,7 @@ export function listen(lang: string, opts: ListenOpts = {}): { promise: Promise<
     rec.onend = () => {
       const early = !heardAny && !finals.length && !interim.length && Date.now() - t0 < graceMs;
       if (!stopped && early && (lastErr === null || lastErr === "no-speech")) {
-        restarts++; lastErr = null;
+        restarts++; lastErr = null; opts.onReady?.(false);
         setTimeout(() => {
           if (stopped) return finish();
           try { rec.start(); } catch { finish(); }

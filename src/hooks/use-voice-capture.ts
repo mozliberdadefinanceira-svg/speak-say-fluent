@@ -13,6 +13,7 @@ export function useVoiceCapture() {
   const [on, setOn] = useState(false);
   const [interim, setInterim] = useState("");
   const [speaking, setSpeaking] = useState(false);
+  const [ready, setReady] = useState(false);
   const [error, setError] = useState<ListenError | null>(null);
   const stopRef = useRef<() => void>(() => {});
   const userStopped = useRef(false);
@@ -21,7 +22,7 @@ export function useVoiceCapture() {
   async function once(lang: string) {
     let err: ListenError | null = null;
     const started = Date.now();
-    const l = listen(lang, { onInterim: setInterim, onSpeech: setSpeaking, onError: (e) => { err = e; } });
+    const l = listen(lang, { onInterim: setInterim, onSpeech: setSpeaking, onReady: setReady, onError: (e) => { err = e; } });
     stopRef.current = () => { userStopped.current = true; l.stop(); };
     const heard = await l.promise;
     return { heard, err: err as ListenError | null, seconds: (Date.now() - started) / 1000 };
@@ -39,11 +40,11 @@ export function useVoiceCapture() {
     const second = !r.heard.length && !userStopped.current ? fallbackLang(lang, r.err, r.seconds) : null;
     if (second) r = await once(second);
     // One silent retry for a transient failure, so a single glitch never reaches the learner.
-    else if (!r.heard.length && !userStopped.current && (r.err === "other" || (r.err === "no-speech" && r.seconds < 2))) r = await once(lang);
-    setOn(false); setSpeaking(false);
+    else if (!r.heard.length && !userStopped.current && (r.err === "other" || (r.err === "no-speech" && r.seconds < 5))) r = await once(lang);
+    setOn(false); setSpeaking(false); setReady(false);
     if (r.heard.length) addSpoken(Math.min(30, r.seconds));
     else setError(r.err ?? "no-speech");
     return r.heard;
   }
-  return { on, interim, speaking, error, message: error ? LISTEN_MESSAGES[error] : null, capture, stop: () => stopRef.current(), clear: () => setError(null) };
+  return { on, ready, interim, speaking, error, message: error ? LISTEN_MESSAGES[error] : null, capture, stop: () => stopRef.current(), clear: () => setError(null) };
 }

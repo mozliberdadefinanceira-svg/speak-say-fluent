@@ -158,7 +158,7 @@ function AddObject({ locale, onClose }: { locale: "mz" | "br"; onClose: () => vo
           <input id="object-name" value={name} onChange={(event) => updateName(event.target.value)} placeholder="Ex.: chave" className="min-w-0 flex-1 rounded-2xl border-2 border-border bg-background px-4 py-3 outline-none focus:border-primary" />
           {voiceSupported && <button onClick={hearName} aria-label="Dizer nome do objeto" className={`grid h-12 w-12 place-items-center rounded-full text-primary-foreground ${listening ? "animate-pulse bg-accent" : "bg-primary"}`}><Mic className="h-5 w-5" /></button>}
         </div>
-        <div className="mt-2 flex justify-center"><VoiceLive on={voice.on} speaking={voice.speaking} interim={voice.interim} message={voice.message} error={voice.error} onKeyboard={() => { voice.clear(); document.getElementById("object-name")?.focus(); }} /></div>
+        <div className="mt-2 flex justify-center"><VoiceLive on={voice.on} ready={voice.ready} speaking={voice.speaking} interim={voice.interim} message={voice.message} error={voice.error} onKeyboard={() => { voice.clear(); document.getElementById("object-name")?.focus(); }} /></div>
         <label className="mt-4 block text-sm font-bold" htmlFor="object-english">Tradução em inglês americano</label>
         <input id="object-english" value={english} onChange={(event) => { setEnglish(event.target.value); setEditedEnglish(true); }} placeholder={name && !translateObjectName(name) ? "Escreve a tradução" : "Sugestão automática"} className="mt-1 w-full rounded-2xl border-2 border-border bg-background px-4 py-3 outline-none focus:border-primary" />
         <p className="mt-1 text-xs text-muted-foreground">A sugestão funciona offline para objetos comuns e pode ser editada.</p>
