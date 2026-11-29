@@ -50,3 +50,5 @@ use the editor.
 - Administration uses authenticated server functions plus database-enforced roles in a separate table; never trust client state or signup metadata for privileges, so direct calls cannot bypass authorization.
 - Student access flags stay separate from synced learning progress; admins alone write them, so merging device progress cannot grant privileges.
 - Record student visits with a server-timestamped, owner-bound RPC on session startup and foreground/reconnect; distinguish actual visits from practice dates and progress-sync writes.
+- Speech scoring: `matchKind` "close" (recognisable attempt, by spelling or `phoneticKey` similarity) counts as correct in lessons and dialogs, because learners must not be blocked by accent or transcription slips.
+- `listen()` silently retries transient network failures while online and uses on-device recognition (`processLocally`) offline when the engine offers it; only persistent failures reach the learner.

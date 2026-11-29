@@ -109,12 +109,11 @@ describe("guided spoken lesson", () => {
     expect(screen.getByText("Como se diz em inglês?")).toBeInTheDocument();
   });
 
-  it("asks the learner to confirm a nearly identical answer among 3 options", () => {
+  it("counts a nearly identical attempt as correct without a confirmation round", () => {
     render(<Session initial={[step("inverted", word)]} onFinish={() => {}} />);
     fireEvent.change(screen.getByLabelText("Resposta escrita"), { target: { value: "Hellong" } });
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
-    expect(screen.getByText("Você tentava dizer qual destas?")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Hello" }));
+    expect(screen.queryByText("Você tentava dizer qual destas?")).not.toBeInTheDocument();
     expect(screen.getByText("Muito bem!")).toBeInTheDocument();
   });
 

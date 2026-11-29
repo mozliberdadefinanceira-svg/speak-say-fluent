@@ -78,7 +78,7 @@ function Dialog() {
     if (!turn) return;
     const r = judgeTurn(heard, turn);
     const said = heard[0] ?? "";
-    if (r.kind === "exact" && r.reply) return accept(r.reply, said);
+    if ((r.kind === "exact" || r.kind === "close") && r.reply) return accept(r.reply, said);
     tone(false);
     setFb({ kind: r.kind === "close" ? "close" : "wrong", heard: said, ...(r.reply ? { reply: r.reply } : {}) });
     if (r.kind === "wrong") setHelp(true);

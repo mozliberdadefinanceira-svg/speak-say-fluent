@@ -27,8 +27,8 @@ describe("short spoken answers", () => {
     },
   );
 
-  it("does not downgrade a one-edit short answer below confirmation", () => {
-    expect(matchKind(["hellon"], ["hello"])).toBe("close");
+  it("accepts a one-edit short answer as correct", () => {
+    expect(matchKind(["hellon"], ["hello"])).toBe("exact");
   });
 
   it("asks for confirmation for unlisted one-edit short answers", () => {

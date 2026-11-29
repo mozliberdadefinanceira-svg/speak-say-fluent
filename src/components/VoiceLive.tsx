@@ -5,7 +5,7 @@ import { speak, type ListenError } from "@/lib/speech";
 import { OfflinePractice, type PracticeTarget } from "@/components/OfflinePractice";
 
 /** Recognition can't work here at all, so offline practice opens on its own. */
-const AUTO_PRACTICE: ListenError[] = ["offline", "unsupported", "network", "language", "other"];
+const AUTO_PRACTICE: ListenError[] = ["offline", "unsupported", "language"];
 /** The mic itself is unavailable: recording would fail too. */
 const NO_MIC: ListenError[] = ["not-allowed", "audio-capture"];
 

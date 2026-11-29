@@ -61,7 +61,7 @@ function exactAnswer(heard: string, accepted: string): boolean {
 
 /** True when any heard alternative matches any accepted answer (tolerant to small slips). */
 export function isMatch(heard: string[], accepted: string[], opts: { teaching?: boolean } = {}) {
-  const threshold = opts.teaching ? 0.65 : 0.75;
+  const threshold = opts.teaching ? 0.55 : 0.7;
   return heard.some((h) => {
     const nh = normalize(h, { ignoreArticles: true });
     if (!nh) return false;
@@ -69,13 +69,18 @@ export function isMatch(heard: string[], accepted: string[], opts: { teaching?: 
       const na = normalize(a, { ignoreArticles: true });
       if (!na) return false;
       if (exactAnswer(nh, na) || phoneticKey(h) === phoneticKey(a)) return true;
-      return 1 - lev(nh, na) / Math.max(nh.length, na.length) >= threshold;
+      return closeness(h, a) >= threshold;
     });
   });
 }
 
 export type MatchKind = "exact" | "close" | "wrong";
-const similarity = (a: string, b: string) => 1 - lev(a, b) / Math.max(a.length, b.length);
+const similarity = (a: string, b: string) => 1 - lev(a, b) / Math.max(a.length, b.length, 1);
+/** Best of spelling and Portuguese-speaker phonetic similarity, so near-misses by accent still count. */
+function closeness(h: string, a: string) {
+  const nh = normalize(h, { ignoreArticles: true }), na = normalize(a, { ignoreArticles: true });
+  return Math.max(similarity(nh, na), similarity(phoneticKey(h), phoneticKey(a)));
+}
 
 /** exact = accepted; close = nearly identical (ask learner to confirm); wrong = unrelated. */
 export function matchKind(heard: string[], accepted: string[]): MatchKind {
@@ -87,11 +92,12 @@ export function matchKind(heard: string[], accepted: string[]): MatchKind {
       const na = normalize(a, { ignoreArticles: true });
       if (!na) continue;
       if (exactAnswer(nh, na) || phoneticKey(h) === phoneticKey(a)) return "exact";
-      best = Math.max(best, similarity(nh, na));
+      best = Math.max(best, closeness(h, a));
     }
   }
-  if (best >= 0.92) return "exact";
-  return best >= 0.6 ? "close" : "wrong";
+  // Learners are rewarded for a recognisable attempt: "close" counts as correct in every practice path.
+  if (best >= 0.8) return "exact";
+  return best >= 0.5 ? "close" : "wrong";
 }
 
 let speechRun = 0;
@@ -327,13 +333,16 @@ export function listen(lang: string, opts: ListenOpts = {}): { promise: Promise<
     opts.onError?.("unsupported");
     return { promise: Promise.resolve([]), stop: () => {} };
   }
-  if (typeof navigator !== "undefined" && navigator.onLine === false) {
-    opts.onError?.("offline");
-    return { promise: Promise.resolve([]), stop: () => {} };
-  }
   let rec: any;
   try { rec = new SR(); } catch {
     opts.onError?.("unsupported");
+    return { promise: Promise.resolve([]), stop: () => {} };
+  }
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  // Newer Chrome can recognise on the device itself; use it offline when the engine offers it.
+  if (offline && "processLocally" in rec) { try { rec.processLocally = true; } catch { /* unsupported */ } }
+  else if (offline) {
+    opts.onError?.("offline");
     return { promise: Promise.resolve([]), stop: () => {} };
   }
   const release = acquireMicrophone();
@@ -350,7 +359,7 @@ export function listen(lang: string, opts: ListenOpts = {}): { promise: Promise<
   const t0 = Date.now();
   let finals: string[][] = []; let interim: string[] = [];
   let silence: ReturnType<typeof setTimeout> | undefined;
-  let stopped = false; let heardAny = false; let restarts = 0;
+  let stopped = false; let heardAny = false; let restarts = 0; let netRetries = 0;
   let lastErr: ListenError | null = null;
   const stop = () => { if (stopped) return; stopped = true; clearTimeout(silence); clearTimeout(cap); try { rec.stop(); } catch { /* already stopped */ } };
   const cap = setTimeout(stop, maxMs);
@@ -394,6 +403,12 @@ export function listen(lang: string, opts: ListenOpts = {}): { promise: Promise<
         }, 120);
         return;
       }
+      // Mobile voice servers drop single requests on weak data: retry twice while still online.
+      if (!stopped && lastErr === "network" && netRetries < 2 && !heardAny && navigator.onLine !== false) {
+        netRetries++; lastErr = null;
+        setTimeout(() => { if (stopped) return finish(); try { rec.start(); } catch { finish(); } }, 400);
+        return;
+      }
       finish();
     };
   });
@@ -402,10 +417,10 @@ export function listen(lang: string, opts: ListenOpts = {}): { promise: Promise<
 }
 
 export const LISTEN_MESSAGES: Record<ListenError, string> = {
-  "no-speech": "Não ouvi nada. Toca no microfone, espera o sinal e fala logo a seguir. Se continuar, verifica a permissão do microfone no cadeado 🔒 do navegador.",
+  "no-speech": "Não ouvi nada desta vez. Toca no microfone e fala depois do sinal “A ouvir…”, um pouco mais perto do telemóvel.",
   "not-allowed": "O microfone está bloqueado. Toca no cadeado 🔒 junto ao endereço, ativa o Microfone e tenta de novo.",
   "audio-capture": "Não encontrei o microfone. Fecha outras apps que o estejam a usar (chamadas, gravador) e tenta de novo.",
-  network: "O reconhecimento de voz precisa de internet neste aparelho. Pratica com a gravação offline — não gasta megas.",
+  network: "A ligação ao serviço de voz falhou (rede fraca). Toca para tentar outra vez, ou grava a tua voz offline para comparar e continuar.",
   offline: "Estás sem internet. Ativei a prática offline: grava a tua voz, compara com a nativa e continua.",
   language: "Este aparelho não reconhece este idioma por voz. Pratica com a gravação offline ou responde pelo teclado.",
   unsupported: "Este navegador não tem reconhecimento de voz (comum dentro do WhatsApp ou Facebook). Abre no Chrome ou Safari — ou pratica já com a gravação offline.",

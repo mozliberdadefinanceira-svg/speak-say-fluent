@@ -232,12 +232,8 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
   function onHeard(alts: string[]) {
     const kind = alts.length ? matchKind(alts, accepted) : "wrong";
     if (kind === "close") {
-      const others = shuffle(ALL_WORDS.filter((w) => w.id !== s!.word.id))
-        .map((w) => (wantsPt ? ptOf(w, loc) : w.en)).filter((o) => o !== target);
-      const heardOpt = alts[0]!;
-      const pool = [heardOpt.toLowerCase() !== target.toLowerCase() ? heardOpt : others[2]!, others[0]!];
-      setConfirm({ heard: heardOpt, options: shuffle([target, ...pool.filter((o, j) => pool.indexOf(o) === j)]) });
-      return;
+      // A recognisable attempt counts as correct; show what was heard as encouragement.
+      return attempt(true, alts[0]);
     }
     attempt(kind === "exact", alts[0]);
   }

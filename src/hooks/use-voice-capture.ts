@@ -28,13 +28,18 @@ export function useVoiceCapture() {
   }
 
   async function capture(lang: string): Promise<string[]> {
+    const wasTalking = typeof window !== "undefined" && !!window.speechSynthesis?.speaking;
     cancelSpeech();
     clearRecording();
+    // Phones keep the audio channel busy briefly after speech synthesis; starting at once yields instant "no-speech".
+    if (wasTalking) await new Promise((r) => setTimeout(r, 350));
     userStopped.current = false;
     setOn(true); setInterim(""); setError(null); setSpeaking(false);
     let r = await once(lang);
     const second = !r.heard.length && !userStopped.current ? fallbackLang(lang, r.err, r.seconds) : null;
     if (second) r = await once(second);
+    // One silent retry for a transient failure, so a single glitch never reaches the learner.
+    else if (!r.heard.length && !userStopped.current && (r.err === "other" || (r.err === "no-speech" && r.seconds < 2))) r = await once(lang);
     setOn(false); setSpeaking(false);
     if (r.heard.length) addSpoken(Math.min(30, r.seconds));
     else setError(r.err ?? "no-speech");
