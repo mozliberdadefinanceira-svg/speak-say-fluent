@@ -148,7 +148,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
     const audio = setTimeout(() => {
       if (speechRevision() !== revision) return;
       if (s.type === "sayPt") {
-        speak(guidanceVoiceOn(p) ? `Significa: ${ptOf(s.word, loc)}. Agora fala em português.` : ptOf(s.word, loc), { lang: speechLang("pt", loc) });
+        speak(guidanceVoiceOn(p) ? `Muito bem! Em português significa: ${ptOf(s.word, loc)}. Agora toca no microfone e diz em português.` : ptOf(s.word, loc), { lang: speechLang("pt", loc) });
       } else if (guidanceVoiceOn(p)) {
         stop = speakSequence(lessonInstruction(s.type, s.word, loc));
       } else if (s.type !== "inverted") {

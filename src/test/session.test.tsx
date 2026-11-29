@@ -183,7 +183,7 @@ describe("Portuguese meaning audio", () => {
     speak.mockClear();
     fireEvent.click(screen.getByRole("button", { name: "Agora o significado" }));
     vi.advanceTimersByTime(250);
-    expect(speak).toHaveBeenCalledExactlyOnceWith(`Significa: ${translation}. Agora fala em português.`, { lang });
+    expect(speak).toHaveBeenCalledExactlyOnceWith(`Muito bem! Em português significa: ${translation}. Agora toca no microfone e diz em português.`, { lang });
 
     fireEvent.click(screen.getByRole("button", { name: /^Ouvir$/ }));
     expect(speak).toHaveBeenLastCalledWith(translation, { lang });
@@ -200,6 +200,6 @@ describe("Portuguese meaning audio", () => {
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
     fireEvent.click(screen.getByRole("button", { name: "Agora o significado" }));
     vi.advanceTimersByTime(250);
-    expect(speak).toHaveBeenCalledExactlyOnceWith("Significa: Olá. Agora fala em português.", { lang: "pt-PT" });
+    expect(speak).toHaveBeenCalledExactlyOnceWith("Muito bem! Em português significa: Olá. Agora toca no microfone e diz em português.", { lang: "pt-PT" });
   });
 });

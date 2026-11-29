@@ -455,3 +455,22 @@ export function sfx(kind: Sfx) {
   } catch { /* ignore */ }
 }
 export const tone = (ok: boolean) => sfx(ok ? "ok" : "wrong");
+
+/**
+ * Mobile Safari/Chrome only allow speech after a user gesture. The first tap anywhere speaks a
+ * silent utterance so later automatic lesson audio is allowed to play instead of staying silent.
+ */
+let primed = false;
+export function primeSpeechOnFirstTap() {
+  if (primed || typeof window === "undefined" || !window.speechSynthesis) return;
+  primed = true;
+  const unlock = () => {
+    window.removeEventListener("pointerdown", unlock, true); window.removeEventListener("keydown", unlock, true);
+    try {
+      const synth = window.speechSynthesis;
+      if (synth.speaking || synth.pending) return;
+      const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u);
+    } catch { /* ignore */ }
+  };
+  window.addEventListener("pointerdown", unlock, true); window.addEventListener("keydown", unlock, true);
+}

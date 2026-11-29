@@ -7,12 +7,12 @@ export const guideSeen = (seen: string[] = [], key: string) => [...new Set([...s
 
 export function lessonInstruction(type: string, word: Word, locale: Locale): SpokenPart[] {
   const lang = speechLang("pt", locale);
-  if (type === "sayPt") return [{ text: `Significa: ${ptOf(word, locale)}. Agora fala em português.`, lang }];
+  if (type === "sayPt") return [{ text: `Muito bem! Em português significa: ${ptOf(word, locale)}. Agora toca no microfone e diz em português.`, lang }];
   if (type === "inverted") return [{ text: `Como se diz em inglês: ${ptOf(word, locale)}? Toca no microfone e responde em inglês. Se precisares, toca em Ajuda.`, lang }];
   return [
-    { text: type === "sayEn" ? "Ouve a expressão em inglês." : "Ouve com atenção a expressão em inglês.", lang },
+    { text: type === "sayEn" ? "Ouve em inglês:" : "Ouve com atenção a expressão em inglês.", lang },
     { text: word.en, lang: "en-US" },
-    { text: type === "sayEn" ? "Agora toca no microfone e repete em inglês. Podes ouvir devagar ou usar o teclado." : "Agora toca no microfone e diz o significado em português. Se precisares, toca em Ajuda.", lang },
+    { text: type === "sayEn" ? "Agora toca no microfone e repete em inglês." : "Agora toca no microfone e diz o significado em português. Se precisares, toca em Ajuda.", lang },
   ];
 }
 
