@@ -17,7 +17,9 @@ export function useVoiceCapture() {
   const [error, setError] = useState<ListenError | null>(null);
   const stopRef = useRef<() => void>(() => {});
   const userStopped = useRef(false);
-  useEffect(() => () => stopRef.current(), []);
+  const generation = useRef(0);
+  const busy = useRef(false);
+  useEffect(() => () => { generation.current++; stopRef.current(); }, []);
 
   async function once(lang: string) {
     let err: ListenError | null = null;
@@ -29,22 +31,30 @@ export function useVoiceCapture() {
   }
 
   async function capture(lang: string): Promise<string[]> {
+    if (busy.current) return [];
+    busy.current = true;
+    const run = ++generation.current;
     const wasTalking = typeof window !== "undefined" && !!window.speechSynthesis?.speaking;
     cancelSpeech();
     clearRecording();
     // Phones keep the audio channel busy briefly after speech synthesis; starting at once yields instant "no-speech".
     if (wasTalking) await new Promise((r) => setTimeout(r, 350));
+    if (run !== generation.current) { busy.current = false; return []; }
     userStopped.current = false;
     setOn(true); setInterim(""); setError(null); setSpeaking(false);
     let r = await once(lang);
+    if (run !== generation.current) { busy.current = false; return []; }
     const second = !r.heard.length && !userStopped.current ? fallbackLang(lang, r.err, r.seconds) : null;
     if (second) r = await once(second);
     // One silent retry for a transient failure, so a single glitch never reaches the learner.
     else if (!r.heard.length && !userStopped.current && (r.err === "other" || (r.err === "no-speech" && r.seconds < 5))) r = await once(lang);
+    busy.current = false;
+    if (run !== generation.current) return [];
     setOn(false); setSpeaking(false); setReady(false);
     if (r.heard.length) addSpoken(Math.min(30, r.seconds));
     else setError(r.err ?? "no-speech");
     return r.heard;
   }
-  return { on, ready, interim, speaking, error, message: error ? LISTEN_MESSAGES[error] : null, capture, stop: () => stopRef.current(), clear: () => setError(null) };
+  const abort = () => { generation.current++; stopRef.current(); setOn(false); setReady(false); setSpeaking(false); };
+  return { on, ready, interim, speaking, error, message: error ? LISTEN_MESSAGES[error] : null, capture, stop: () => stopRef.current(), abort, clear: () => setError(null) };
 }

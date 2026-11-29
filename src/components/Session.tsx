@@ -3,7 +3,7 @@ import { PhoneticDiagnosis } from "@/components/PhoneticDiagnosis";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Volume2, Snail, HelpCircle, Check, X, Keyboard, ArrowRight, Star } from "lucide-react";
 import { type Word, ptOf, ptAnswers, enAnswers, helpOptions, shuffle, ALL_WORDS } from "@/lib/content";
-import { speak, speakSequence, speechRevision, matchKind, recognitionSupported, speechLang, tone, sfx } from "@/lib/speech";
+import { speak, speakSequence, speechRevision, subscribeSpeech, isSpeechActive, matchKind, recognitionSupported, speechLang, tone, sfx } from "@/lib/speech";
 import { useVoiceCapture } from "@/hooks/use-voice-capture";
 import { VoiceLive } from "@/components/VoiceLive";
 import { VoiceMirror } from "@/components/VoiceMirror";
@@ -46,7 +46,7 @@ function LanguageCue({ lang }: { lang: string }) {
 }
 
 /** practice: what to say, so the offline recorder can take over when recognition can't run here. */
-export function MicButton({ lang, onResult, disabled, answer, practice }: { lang: string; onResult: (alts: string[]) => void; disabled?: boolean; answer?: string | undefined; practice?: PracticeTarget | undefined }) {
+export function MicButton({ lang, onResult, disabled, answer, practice, autoStart = 0, onListening }: { autoStart?: number; onListening?: (value: boolean) => void; lang: string; onResult: (alts: string[]) => void; disabled?: boolean; answer?: string | undefined; practice?: PracticeTarget | undefined }) {
   const voice = useVoiceCapture();
   const on = voice.on;
   const [typed, setTyped] = useState("");
@@ -63,6 +63,23 @@ export function MicButton({ lang, onResult, disabled, answer, practice }: { lang
     window.addEventListener("online", sync); window.addEventListener("offline", sync);
     return () => { window.removeEventListener("online", sync); window.removeEventListener("offline", sync); };
   }, []);
+  const resultRef = useRef(onResult);
+  resultRef.current = onResult;
+  const captureRef = useRef(voice.capture);
+  captureRef.current = voice.capture;
+  const startedRequest = useRef(0);
+  useEffect(() => { onListening?.(on && voice.ready); }, [on, voice.ready, onListening]);
+  useEffect(() => { const unsubscribe = subscribeSpeech(() => { if (isSpeechActive()) voice.abort(); }); return () => { unsubscribe(); onListening?.(false); }; }, []);
+  useEffect(() => {
+    if (!autoStart || startedRequest.current === autoStart || !ready || kb || disabled || offline || !supported) return;
+    startedRequest.current = autoStart;
+    let active = true;
+    const delay = setTimeout(async () => {
+      const result = await captureRef.current(lang);
+      if (active && result.length) resultRef.current(result);
+    }, 350);
+    return () => { active = false; clearTimeout(delay); voice.abort(); };
+  }, [autoStart, ready, kb, disabled, offline, supported, lang]);
   if (!ready)
     return <div className="flex flex-col items-center gap-3"><LanguageCue lang={lang} /><p className="rounded-2xl bg-muted px-5 py-3 text-sm font-semibold text-muted-foreground">A preparar o microfone…</p></div>;
   if (practice && !kb && !disabled && (!supported || offline))
@@ -118,8 +135,8 @@ function AudioBtns({ text, lang }: { text: string; lang: string }) {
 
 export type SessionResult = { wrongIds: string[]; struggledIds: string[]; correct: number; total: number };
 
-export function Session({ initial, allowHelp = true, requeue = true, timer, supportive = false, onFinish }: {
-  initial: Step[]; allowHelp?: boolean; supportive?: boolean; requeue?: boolean; timer?: number; onFinish: (r: SessionResult) => void;
+export function Session({ initial, allowHelp = true, requeue = true, timer, supportive = false, handsFree = false, onFinish }: {
+  initial: Step[]; handsFree?: boolean; allowHelp?: boolean; supportive?: boolean; requeue?: boolean; timer?: number; onFinish: (r: SessionResult) => void;
 }) {
   const p = useProgress();
   const loc = p.locale;
@@ -138,7 +155,23 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
   const redThisSession = useRef(new Set<string>());
   const struggled = useRef(new Set<string>());
   const tried = useRef(new Set<number>());
+  const [automatic, setAutomatic] = useState(handsFree);
+  const [autoRequest, setAutoRequest] = useState(0);
+  const [autoStep, setAutoStep] = useState<number | null>(null);
+  const [listening, setListening] = useState(false);
+  const [audioProblem, setAudioProblem] = useState(false);
+  const [retry, setRetry] = useState(0);
   const s = queue[i];
+  const nextRef = useRef<() => void>(() => {});
+  const autoEnd = () => { setAudioProblem(false); if (automatic && s) { setAutoStep(s.key); setAutoRequest((value) => value + 1); } };
+  const audioFailed = () => { setAudioProblem(true); setListening(false); };
+  const instruction = () => {
+    if (!s) return;
+    setAudioProblem(false);
+    setAutoStep(null);
+    const parts = guidanceVoiceOn(p) ? lessonInstruction(s.type, s.word, loc, automatic) : [{ text: s.type === "sayPt" ? ptOf(s.word, loc) : s.type === "inverted" ? ptOf(s.word, loc) : s.word.en, lang: speechLang(s.type === "sayPt" || s.type === "inverted" ? "pt" : "en", loc) }];
+    return speakSequence(parts, { onEnd: autoEnd, onError: audioFailed });
+  };
 
   useEffect(() => {
     setHelp(null); setPicked(null); setLeft(timer ?? 0); setMiss(null); setConfirm(null); setCapsuleOpen(false);
@@ -147,24 +180,33 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
     const revision = speechRevision();
     const audio = setTimeout(() => {
       if (speechRevision() !== revision) return;
-      if (s.type === "sayPt") {
+      if (handsFree) stop = instruction();
+      else if (s.type === "sayPt") {
         speak(guidanceVoiceOn(p) ? `Muito bem! Em português significa: ${ptOf(s.word, loc)}. Agora toca no microfone e diz em português.` : ptOf(s.word, loc), { lang: speechLang("pt", loc) });
-      } else if (guidanceVoiceOn(p)) {
-        stop = speakSequence(lessonInstruction(s.type, s.word, loc));
-      } else if (s.type !== "inverted") {
-        speak(s.word.en);
-      }
+      } else if (guidanceVoiceOn(p)) stop = speakSequence(lessonInstruction(s.type, s.word, loc));
+      else if (s.type !== "inverted") speak(s.word.en);
     }, 250);
     return () => { clearTimeout(audio); stop?.(); };
-  }, [i, s?.key, loc, p.guidanceVoice]);
+  }, [i, s?.key, loc, p.guidanceVoice, automatic, retry]);
 
   useEffect(() => {
-    if (!s || !guidanceVoiceOn(p) || (!fb && miss === null)) return;
+    if (!s || (!fb && miss === null)) return;
+    if (automatic) {
+      if (fb?.ok) {
+        // Keep the confirmed answer visible briefly, without waiting for a tap.
+        const delay = setTimeout(() => { if (!capsuleOpen) nextRef.current(); }, 850);
+        return () => clearTimeout(delay);
+      }
+      const retryParts = [{ text: "Houve uma pequena dificuldade aqui… vamos tentar de novo!", lang: speechLang("pt", loc) }, ...lessonInstruction(s.type, s.word, loc, true).filter((part) => !part.text.startsWith("Muito bem"))];
+      if (s.type === "sayPt") retryParts.push({ text: `Em português: ${ptOf(s.word, loc)}. Agora diz em português.`, lang: speechLang("pt", loc) });
+      return speakSequence(guidanceVoiceOn(p) ? retryParts : [{ text: s.type === "sayEn" || s.type === "inverted" ? s.word.en : ptOf(s.word, loc), lang: speechLang(s.type === "sayEn" || s.type === "inverted" ? "en" : "pt", loc) }], { onEnd: () => { setFb(null); setMiss(null); setAutoStep(s.key); setAutoRequest((value) => value + 1); }, onError: audioFailed });
+    }
+    if (!guidanceVoiceOn(p)) return;
     const affection = reactionLine(mentorEmotion(fb?.ok ?? (miss !== null ? false : null), !tried.current.has(s.key), combo), s.key);
     const text = `${affection} ${fb ? (fb.ok ? (s.type === "sayEn" ? "Agora toca em Agora o significado para aprender em português." : "Toca em Continuar para o próximo passo.") : (s.type === "sayEn" || s.type === "sayPt" ? "Toca em Tentar de novo e responde no idioma indicado." : "Agora já sabes a resposta. Toca em Continuar.")) : "Toca no microfone; se precisares, toca em Ajuda."}`;
     const stop = speakSequence([{ text, lang: speechLang("pt", loc) }]);
     return stop;
-  }, [fb, miss, s?.key, loc, p.guidanceVoice]);
+  }, [fb, miss, s?.key, loc, p.guidanceVoice, automatic, capsuleOpen]);
 
   useEffect(() => {
     if (!timer || fb || !s) return;
@@ -179,7 +221,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
   const accepted = wantsPt ? ptAnswers(s.word) : enAnswers(s.word);
 
   function answer(ok: boolean, heard?: string) {
-    if (!s) return;
+    if (!s || fb) return;
     const helped = !!help;
     const teaching = s.type === "sayEn" || s.type === "sayPt";
     const nextCombo = ok ? combo + 1 : 0;
@@ -214,19 +256,25 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
 
   /** Exercises give two tries: the first miss shows what was heard but hides the answer. */
   function attempt(ok: boolean, heard?: string) {
+    if (!s || fb) return;
     setConfirm(null);
+    if (automatic && !ok) {
+      struggled.current.add(s.word.id); tried.current.add(s.key); setCombo(0); setFb({ ok: false, heard }); return;
+    }
     if (ok || isTeaching || miss !== null) return answer(ok, heard);
     sfx("close"); setCombo(0);
-    struggled.current.add(s!.word.id);
+    struggled.current.add(s.word.id);
     if (s) tried.current.add(s.key);
     setMiss(heard ?? "");
     // Supportive mode: replay slowly and open the support options for the second try.
-    if (supportive) { setTimeout(() => speak(s!.word.en, { slow: true }), 300); if (allowHelp) openHelp(); }
+    if (supportive) { const word = s.word; setTimeout(() => speak(word.en, { slow: true }), 300); if (allowHelp) openHelp(); }
   }
 
   function openHelp() {
-    struggled.current.add(s!.word.id);
-    setHelp(wantsPt ? helpOptions(s!.word, loc) : shuffle([s!.word.en, ...shuffle(ALL_WORDS.filter((w) => w.id !== s!.word.id)).slice(0, 3).map((w) => w.en)]));
+    if (!s) return;
+    struggled.current.add(s.word.id);
+    const word = s.word;
+    setHelp(wantsPt ? helpOptions(word, loc) : shuffle([word.en, ...shuffle(ALL_WORDS.filter((w) => w.id !== word.id)).slice(0, 3).map((w) => w.en)]));
   }
 
   function onHeard(alts: string[]) {
@@ -242,10 +290,13 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
     if (!s) return;
     const teaching = s.type === "sayEn" || s.type === "sayPt";
     setFb(null);
-    if (fb && !fb.ok && teaching) return;
+    setAutoStep(null);
+    if (fb && !fb.ok && (teaching || automatic)) { setRetry((value) => value + 1); return; }
     if (i + 1 >= queue.length) onFinish({ wrongIds: wrong, struggledIds: [...struggled.current], correct, total: queue.length });
     else setI(i + 1);
   }
+
+  nextRef.current = next;
 
   const prompt = {
     sayEn: "Ouve e repete em inglês",
@@ -255,7 +306,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
   }[s.type];
 
   return (
-    <div className="flex flex-1 flex-col" data-word-id={s.word.id} data-step-type={s.type}>
+    <div className="flex flex-1 flex-col" data-hands-free={handsFree} data-word-id={s.word.id} data-step-type={s.type}>
       <div className="mb-5 flex items-center gap-3">
         <div className="h-3 flex-1 overflow-hidden rounded-full bg-muted">
           <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(i / queue.length) * 100}%` }} />
@@ -269,8 +320,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
         {timer ? <span className={`w-10 text-right font-display text-lg font-bold ${left <= 3 ? "text-destructive" : ""}`}>{left}s</span> : null}
       </div>
 
-      <Mentor key={`${s.key}-${combo}-${fb?.ok}`} emotion={mentorEmotion(fb?.ok ?? (miss !== null ? false : null), !tried.current.has(s.key) && !help, combo)} reactionSeed={s.key} />
-      {!fb && <AudioInstruction auto={false} text={lessonInstruction(s.type, s.word, loc).map((part) => part.text).join(" ")} onPlay={() => speakSequence(lessonInstruction(s.type, s.word, loc))} />}
+      {!fb && <AudioInstruction auto={false} text={lessonInstruction(s.type, s.word, loc, automatic).map((part) => part.text).join(" ")} onPlay={() => handsFree ? instruction() : speakSequence(lessonInstruction(s.type, s.word, loc))} />}
       <p className="text-center text-sm font-bold uppercase tracking-wider text-muted-foreground">{prompt}</p>
       <div className="my-5 flex flex-col items-center gap-3 text-center">
         {s.type === "sayEn" && (
@@ -345,7 +395,14 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
         </div>
       )}
 
-      <div className="mt-auto flex flex-col items-center gap-4 pb-4">
+      <div className={`${handsFree ? "mt-4" : "mt-auto"} flex flex-col items-center gap-4 pb-4`}>
+        {handsFree && <div className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+          <Button variant="ghost" size="sm" aria-pressed={automatic} onClick={() => { setAutomatic(!automatic); setListening(false); }}><Mic className="h-4 w-4" />{automatic ? "Mãos-livres ligado" : "Ativar mãos-livres"}</Button>
+          {audioProblem && <Button variant="secondary" size="sm" onClick={() => setRetry((value) => value + 1)}><Volume2 className="h-4 w-4" />Ativar áudio e tentar</Button>}
+          {audioProblem && <p role="alert" className="w-full text-sm text-muted-foreground">O áudio não arrancou. Toca para ouvir ou usa o microfone manual.</p>}
+        </div>}
+        <div className={handsFree ? "lesson-voice-stage" : "w-full"}>
+        <Mentor crop={handsFree ? "full" : "avatar"} interactive={handsFree} listening={listening} emotion={mentorEmotion(fb?.ok ?? (miss !== null ? false : null), !tried.current.has(s.key) && !help, combo)} reactionSeed={s.key} />
         {confirm && !fb ? (
           <div className="w-full rounded-3xl border-2 border-primary/30 bg-card p-5">
             <p className="text-center font-display text-xl font-bold">Você tentava dizer qual destas?</p>
@@ -383,9 +440,9 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
                 <p className="font-display text-2xl font-bold">{target}</p>
               </div>
             ))}
-            <button onClick={next} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-3 font-bold text-primary-foreground">
-              {!fb.ok && (s.type === "sayEn" || s.type === "sayPt") ? "Tentar de novo" : fb.ok && s.type === "sayEn" ? "Agora o significado" : "Continuar"}<ArrowRight className="h-5 w-5" />
-            </button>
+            <Button onClick={next} className="mt-4 h-auto w-full whitespace-normal py-3 font-bold">
+              {!fb.ok && (isTeaching || automatic) ? "Tentar de novo" : fb.ok && s.type === "sayEn" ? "Agora o significado" : "Continuar"}<ArrowRight className="h-5 w-5" />
+            </Button>
           </div>
         ) : (
           <>
@@ -406,6 +463,8 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
               key={`${s.key}-${miss === null ? 0 : 1}`}
               disabled={!!help && picked !== (wantsPt ? pt : s.word.en)}
               lang={speechLang(wantsPt ? "pt" : "en", loc)}
+              autoStart={automatic && autoStep === s.key ? autoRequest : 0}
+              onListening={setListening}
               onResult={onHeard}
               answer={s.type === "sayEn" ? s.word.en : undefined}
               practice={{ text: target, lang: speechLang(wantsPt ? "pt" : "en", loc), hidden: !isTeaching,
@@ -418,6 +477,7 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
             )}
           </>
         )}
+        </div>
       </div>
     </div>
   );

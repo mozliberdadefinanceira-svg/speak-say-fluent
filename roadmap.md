@@ -51,6 +51,10 @@
 - [x] Designar mozliberdadefinanceira@gmail.com como administrador — conta confirmada e papel admin atribuído em user_roles.
 
 ## Ducma008x
+- [x] Automatizar fala, abertura do microfone, acertos e novas tentativas nas lições, com alternativas manuais e pausa.
+- [x] Articular em 2D boca, olhos, cabeça, braços e pernas da arte oficial, junto ao microfone; movimento da boca acompanha eventos de fala, não fonemas individuais.
+- [ ] Perfil/três quartos verdadeiro — aguarda vista oficial lateral ou modelo 3D; a imagem frontal atual não contém essa vista.
+- [x] Validar turnos, recuperação, cancelamento e apresentação: 209 testes; lição autenticada completa com 32 respostas, vitória e progresso após recarregar, em voz simulada. Microfone/áudio em telefone físico não verificados; permissões e desbloqueio inicial do navegador continuam necessários.
 - [x] Isolar progresso, objetos e cápsulas por conta e limpar dados no logout.
 - [x] Reforçar campos obrigatórios do cadastro e destacar administração para administradores.
 - [x] Simplificar o início e recolher a trilha completa numa consulta opcional.

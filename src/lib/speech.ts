@@ -102,9 +102,18 @@ export function matchKind(heard: string[], accepted: string[]): MatchKind {
 
 let speechRun = 0;
 const waitingVoices = new Set<() => void>();
+let speechActive = false;
+const speechSubscribers = new Set<() => void>();
+export const isSpeechActive = () => speechActive;
+export const subscribeSpeech = (listener: () => void) => { speechSubscribers.add(listener); return () => { speechSubscribers.delete(listener); }; };
+function setSpeechActive(active: boolean) {
+  speechActive = active;
+  speechSubscribers.forEach((listener) => listener());
+}
 
 function newSpeechRun() {
   speechRun++;
+  setSpeechActive(false);
   waitingVoices.forEach((stop) => stop());
   waitingVoices.clear();
   return speechRun;
@@ -128,7 +137,13 @@ function utterance(text: string, synth: SpeechSynthesis, rate: number, lang = "e
 }
 
 /** Portuguese must never fall through to the device's default English voice. */
-function queueSpeech(synth: SpeechSynthesis, audio: SpeechSynthesisUtterance, run: number) {
+function queueSpeech(synth: SpeechSynthesis, audio: SpeechSynthesisUtterance, run: number, failed?: () => void) {
+  const start = audio.onstart;
+  const end = audio.onend;
+  const error = audio.onerror;
+  audio.onstart = (event) => { if (run === speechRun) { setSpeechActive(true); start?.call(audio, event); } };
+  audio.onend = (event) => { if (run === speechRun) { setSpeechActive(false); end?.call(audio, event); } };
+  audio.onerror = (event) => { if (run === speechRun) { setSpeechActive(false); error?.call(audio, event); failed?.(); } };
   const portuguese = audio.lang.toLowerCase().startsWith("pt");
   const play = () => {
     if (run !== speechRun) return false;
@@ -155,6 +170,7 @@ function queueSpeech(synth: SpeechSynthesis, audio: SpeechSynthesisUtterance, ru
     if (run !== speechRun || play()) return;
     // Keep the visible guidance; do not substitute an English voice or skip into an example.
     window.dispatchEvent(new CustomEvent("nanolingo:portuguese-voice", { detail: false }));
+    failed?.();
   }, 5000);
   ready();
 }
@@ -178,21 +194,26 @@ export function cancelSpeech() {
 }
 
 /** Keep Portuguese instructions and English examples in order, without overlapping voices. */
-export function speakSequence(parts: SpokenPart[]): () => void {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return () => {};
+export function speakSequence(parts: SpokenPart[], callbacks: { onEnd?: () => void; onError?: () => void } = {}): () => void {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) { callbacks.onError?.(); return () => {}; }
   const synth = window.speechSynthesis;
   const run = newSpeechRun();
   synth.cancel(); synth.resume();
+  let watchdog: ReturnType<typeof setTimeout> | undefined;
+  const fail = () => { clearTimeout(watchdog); if (run === speechRun) { cancelSpeech(); callbacks.onError?.(); } };
   const next = (index: number) => {
     if (run !== speechRun) return;
     const part = parts[index];
-    if (!part) return;
+    if (!part) { clearTimeout(watchdog); callbacks.onEnd?.(); return; }
     const audio = utterance(part.text, synth, part.slow ? 0.55 : 0.95, part.lang);
+    clearTimeout(watchdog);
+    watchdog = setTimeout(fail, 12000);
+    audio.onstart = () => { clearTimeout(watchdog); watchdog = setTimeout(fail, 60000); };
     audio.onend = () => next(index + 1);
-    queueSpeech(synth, audio, run);
+    queueSpeech(synth, audio, run, fail);
   };
   next(0);
-  return () => { if (run === speechRun) cancelSpeech(); };
+  return () => { clearTimeout(watchdog); if (run === speechRun) cancelSpeech(); };
 }
 
 export type PlaybackMode = "normal" | "paused" | "ultraSlow";

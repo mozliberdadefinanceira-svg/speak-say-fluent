@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { BookOpen, NotebookPen, Search, Volume2, Snail, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { MASCOT_ASSETS, bookWords, mentorLine, mentorVoiceOn, type MentorLine } from "@/lib/mentor";
 import { ptOf } from "@/lib/content";
 import { useProgress, update } from "@/lib/progress";
-import { speak, speakSequence, speechLang, speechRevision } from "@/lib/speech";
+import { speak, speakSequence, speechLang, speechRevision, subscribeSpeech, isSpeechActive } from "@/lib/speech";
+import { ArticulatedMascot } from "@/components/ArticulatedMascot";
 import { pronunciationGuide } from "@/lib/pronunciation";
 import { explanations } from "@/lib/explain";
 import { cn } from "@/lib/utils";
@@ -16,13 +17,15 @@ import { reactionLine, type MentorEmotion } from "@/lib/mentor-reactions";
 
 type Crop = keyof typeof MASCOT_ASSETS;
 
-export function Mascot({ crop = "full", celebrating = false, className }: { crop?: Crop; celebrating?: boolean; className?: string }) {
+export function Mascot({ crop = "full", celebrating = false, listening = false, className }: { crop?: Crop; celebrating?: boolean; listening?: boolean; className?: string }) {
+  const speaking = useSyncExternalStore(subscribeSpeech, isSpeechActive, () => false);
+  if (crop === "full") return <ArticulatedMascot speaking={speaking} listening={listening} celebrating={celebrating} className={className} />;
   return <img src={MASCOT_ASSETS[crop]} alt="NanoLingo, o teu mentor, com o livro B2" draggable={false}
     className={cn("object-contain", celebrating ? "mentor-celebrate" : "mentor-breathe", className)} />;
 }
 
 /** All mascot surfaces open the same local notebook without interrupting the lesson. */
-export function Mentor({ welcome = false, message, celebrating = false, crop = "avatar", say, emotion = "ready", reactionSeed = 0 }: { welcome?: boolean; message?: string; celebrating?: boolean; crop?: Crop; say?: string; emotion?: MentorEmotion; reactionSeed?: number }) {
+export function Mentor({ welcome = false, message, celebrating = false, crop = "avatar", say, emotion = "ready", reactionSeed = 0, interactive = false, listening = false }: { welcome?: boolean; message?: string; celebrating?: boolean; crop?: Crop; say?: string; emotion?: MentorEmotion; reactionSeed?: number; interactive?: boolean; listening?: boolean }) {
   const p = useProgress();
   const [seed, setSeed] = useState(0);
   useEffect(() => { setSeed(Math.floor(Date.now() / 1000)); }, []);
@@ -56,11 +59,11 @@ export function Mentor({ welcome = false, message, celebrating = false, crop = "
   const rules = [...new Set(words.flatMap((w) => explanations(w.en)))];
 
   return <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (value) { setNote(p.mentorNote ?? ""); setSaved(false); if (voice) speak(book.pt, { lang }); } }}>
-    <div data-mentor-emotion={emotion} className={cn("flex items-center", welcome ? "mb-6 gap-3 py-2" : "gap-2 py-1", crop === "full" && !welcome && "w-full flex-col gap-4 py-6 text-center")}>
+    <div data-mentor-emotion={emotion} className={cn("flex items-center", welcome ? "mb-6 gap-3 py-2" : "gap-2 py-1", crop === "full" && !welcome && "w-full flex-col gap-4 py-6 text-center", interactive && "nano-interaction")}>
       <DialogTrigger asChild>
         <Button variant="ghost" title="Abrir o livro B2" aria-label="Abrir o livro B2 do NanoLingo"
           className={cn("h-auto shrink-0 p-0 hover:bg-transparent", welcome ? "w-32 sm:w-40" : crop === "full" ? "w-48" : crop === "half" ? "w-28" : "w-16")}>
-          <span className={`relative block mentor-reaction-${emotion}`}><Mascot crop={welcome ? "half" : crop} celebrating={celebrating || emotion === "first" || emotion === "combo"} className={cn("w-full", crop === "full" && !welcome && "h-60")} />{emotion !== "ready" && <span className="mentor-affection absolute right-0 top-0 text-xl" aria-hidden="true">{emotion === "support" ? "💚" : emotion === "combo" ? "🔥" : emotion === "first" ? "🙌" : "✨"}</span>}</span>
+          <span className={cn("relative block", crop !== "full" && `mentor-reaction-${emotion}`)}><Mascot crop={welcome ? "half" : crop} listening={listening} celebrating={celebrating || emotion === "first" || emotion === "combo" || emotion === "success"} className={cn("w-full", crop === "full" && !welcome && "h-60")} />{emotion !== "ready" && <span className="mentor-affection absolute right-0 top-0 text-xl" aria-hidden="true">{emotion === "support" ? "💚" : emotion === "combo" ? "🔥" : emotion === "first" ? "🙌" : "✨"}</span>}</span>
         </Button>
       </DialogTrigger>
       <div className={cn("min-w-0 flex-1", crop === "full" && !welcome && "max-w-xs")}>

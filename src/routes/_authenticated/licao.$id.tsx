@@ -71,7 +71,7 @@ function Lesson() {
           <button onClick={() => nav({ to: "/" })} className="w-full max-w-sm rounded-2xl bg-primary py-4 font-bold text-primary-foreground">Continuar a trilha</button>
         </Celebrate>
       ) : (
-        <Session initial={steps} onFinish={(result) => {
+        <Session handsFree initial={steps} onFinish={(result) => {
           sfx("win");
           setDone(result);
           unlock();
