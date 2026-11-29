@@ -269,10 +269,12 @@ export function speakGuided(text: string, opts: {
     timers.clear();
   };
 
-  // No delayed warmup: cancel, resume and queue the first utterance synchronously.
-  synth.cancel();
-  synth.resume();
-  if (!words.length) { finish(); return stop; }
+  if (!words.length) { synth.cancel(); finish(); return stop; }
+  // Queue immediately when idle; after interrupting audio, wait the moment Android needs.
+  afterCancel(synth, run, () => start());
+  return stop;
+
+  function start() {
 
   if (opts.mode === "paused" || opts.mode === "ultraSlow") {
     const ultra = opts.mode === "ultraSlow";
@@ -311,7 +313,7 @@ export function speakGuided(text: string, opts: {
     opts.onWord(0);
     queueSpeech(synth, u, run);
   }
-  return stop;
+  }
 }
 
 export const recognitionSupported = () =>
