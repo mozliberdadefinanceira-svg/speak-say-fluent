@@ -52,5 +52,6 @@ use the editor.
 - Record student visits with a server-timestamped, owner-bound RPC on session startup and foreground/reconnect; distinguish actual visits from practice dates and progress-sync writes.
 - Speech scoring: `matchKind` "close" (recognisable attempt, by spelling or `phoneticKey` similarity) counts as correct in lessons and dialogs, because learners must not be blocked by accent or transcription slips.
 - `listen()` silently retries transient network failures while online and uses on-device recognition (`processLocally`) offline when the engine offers it; only persistent failures reach the learner.
-- Lesson hands-free turns open recognition only after a cancellable TTS sequence finishes; failures retain manual controls rather than restarting denied permissions.
+- Lesson hands-free turns open recognition only after a cancellable TTS sequence finishes or fails (a silent device must not stall the lesson); mic failures retain manual controls rather than restarting denied permissions.
+- TTS must survive Android quirks: wait briefly after cancel(), re-speak an utterance that never starts, and speak Portuguese by language tag when getVoices() is empty.
 - Animate full-body mascot parts from clipped official artwork in ArticulatedMascot; preserve its identity and use native speech events for mouth activity.

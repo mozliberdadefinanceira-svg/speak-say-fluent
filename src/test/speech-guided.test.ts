@@ -42,6 +42,40 @@ describe("guided audio playback", () => {
     });
     return (loaded: { lang: string }[]) => { voices = loaded; events.dispatchEvent(new Event("voiceschanged")); };
   }
+  it("speaks Portuguese by language tag when the browser never lists voices", () => {
+    const events = new EventTarget();
+    vi.stubGlobal("speechSynthesis", {
+      cancel: vi.fn(), resume: vi.fn(), getVoices: () => [],
+      addEventListener: events.addEventListener.bind(events), removeEventListener: events.removeEventListener.bind(events),
+      speak: (audio: FakeUtterance) => spoken.push(audio),
+    });
+    const error = vi.fn();
+    speakSequence([{ text: "Ouve em inglês:", lang: "pt-BR" }], { onError: error });
+    expect(spoken).toHaveLength(0);
+    vi.advanceTimersByTime(1500);
+    expect(spoken[0]?.lang).toBe("pt-BR");
+    expect(error).not.toHaveBeenCalled();
+  });
+  it("speaks once more when the engine silently drops an utterance, then reports failure", () => {
+    const error = vi.fn();
+    speakSequence([{ text: "key", lang: "en-US" }], { onError: error });
+    expect(spoken).toHaveLength(1);
+    vi.advanceTimersByTime(6100);
+    expect(spoken).toHaveLength(2);
+    expect(error).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(6100);
+    expect(error).toHaveBeenCalledOnce();
+  });
+  it("waits a moment after cancelling speech that was still playing", () => {
+    vi.stubGlobal("speechSynthesis", {
+      speaking: true, pending: false, cancel: vi.fn(), resume: vi.fn(), getVoices: () => [{ lang: "en-US" }],
+      speak: (audio: FakeUtterance) => spoken.push(audio),
+    });
+    speakSequence([{ text: "key", lang: "en-US" }]);
+    expect(spoken).toHaveLength(0);
+    vi.advanceTimersByTime(80);
+    expect(spoken).toHaveLength(1);
+  });
   it.each(["pt-PT", "pt-BR"])("waits for voiceschanged before speaking Portuguese in %s", (lang) => {
     const load = delayedVoices();
     speak("Olá!", { lang });

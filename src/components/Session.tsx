@@ -164,7 +164,8 @@ export function Session({ initial, allowHelp = true, requeue = true, timer, supp
   const s = queue[i];
   const nextRef = useRef<() => void>(() => {});
   const autoEnd = () => { setAudioProblem(false); if (automatic && s) { setAutoStep(s.key); setAutoRequest((value) => value + 1); } };
-  const audioFailed = () => { setAudioProblem(true); setListening(false); };
+  // Silent speech must not stall hands-free practice: the instruction stays on screen and the mic still opens.
+  const audioFailed = () => { setAudioProblem(true); setListening(false); if (automatic && s) { setAutoStep(s.key); setAutoRequest((value) => value + 1); } };
   const instruction = () => {
     if (!s) return;
     setAudioProblem(false);

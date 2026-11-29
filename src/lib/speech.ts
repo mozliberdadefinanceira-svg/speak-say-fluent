@@ -168,21 +168,29 @@ function queueSpeech(synth: SpeechSynthesis, audio: SpeechSynthesisUtterance, ru
   timer = setTimeout(() => {
     cleanup();
     if (run !== speechRun || play()) return;
+    // Many Android browsers never list their voices (getVoices() stays empty) yet speak fine
+    // when the utterance carries a Portuguese language tag: let the engine choose its voice.
+    if (portuguese && synth.getVoices().length === 0) { synth.speak(audio); return; }
     // Keep the visible guidance; do not substitute an English voice or skip into an example.
     window.dispatchEvent(new CustomEvent("nanolingo:portuguese-voice", { detail: false }));
     failed?.();
-  }, 5000);
+  }, synth.getVoices().length === 0 ? 1500 : 5000);
   ready();
+}
+
+/** Chrome on Android silently drops an utterance spoken in the same tick as cancel(). */
+function afterCancel(synth: SpeechSynthesis, run: number, start: () => void) {
+  const busy = synth.speaking || synth.pending;
+  synth.cancel(); synth.resume();
+  if (!busy) { start(); return; }
+  setTimeout(() => { if (run === speechRun) start(); }, 80);
 }
 
 export function speak(text: string, opts: { slow?: boolean; lang?: string } = {}) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   const synth = window.speechSynthesis;
   const run = newSpeechRun();
-  synth.cancel();
-  synth.resume();
-  if (run !== speechRun) return;
-  queueSpeech(synth, utterance(text, synth, opts.slow ? 0.55 : 0.95, opts.lang), run);
+  afterCancel(synth, run, () => queueSpeech(synth, utterance(text, synth, opts.slow ? 0.55 : 0.95, opts.lang), run));
 }
 
 export type SpokenPart = { text: string; lang: string; slow?: boolean };
@@ -198,21 +206,28 @@ export function speakSequence(parts: SpokenPart[], callbacks: { onEnd?: () => vo
   if (typeof window === "undefined" || !("speechSynthesis" in window)) { callbacks.onError?.(); return () => {}; }
   const synth = window.speechSynthesis;
   const run = newSpeechRun();
-  synth.cancel(); synth.resume();
   let watchdog: ReturnType<typeof setTimeout> | undefined;
   const fail = () => { clearTimeout(watchdog); if (run === speechRun) { cancelSpeech(); callbacks.onError?.(); } };
-  const next = (index: number) => {
+  const next = (index: number, attempt = 0) => {
     if (run !== speechRun) return;
     const part = parts[index];
     if (!part) { clearTimeout(watchdog); callbacks.onEnd?.(); return; }
     const audio = utterance(part.text, synth, part.slow ? 0.55 : 0.95, part.lang);
+    let started = false;
+    // An utterance that never starts was dropped by the engine: speak it once more before failing.
+    const stalled = () => {
+      if (run !== speechRun || started) return;
+      if (attempt > 0) { fail(); return; }
+      synth.cancel(); synth.resume();
+      setTimeout(() => next(index, attempt + 1), 80);
+    };
     clearTimeout(watchdog);
-    watchdog = setTimeout(fail, 12000);
-    audio.onstart = () => { clearTimeout(watchdog); watchdog = setTimeout(fail, 60000); };
-    audio.onend = () => next(index + 1);
+    watchdog = setTimeout(stalled, 6000);
+    audio.onstart = () => { started = true; clearTimeout(watchdog); watchdog = setTimeout(fail, 60000); };
+    audio.onend = () => { started = true; next(index + 1); };
     queueSpeech(synth, audio, run, fail);
   };
-  next(0);
+  afterCancel(synth, run, () => next(0));
   return () => { clearTimeout(watchdog); if (run === speechRun) cancelSpeech(); };
 }
 
