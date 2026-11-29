@@ -25,9 +25,9 @@ export function MicCheck({ lang }: { lang: string }) {
     const online = navigator.onLine;
     push({ label: "Internet", ok: online, detail: online ? "Ligada." : "Sem ligação. O reconhecimento online não funciona, mas a prática de voz offline sim." });
     if (supported && online && perm !== "denied") {
-      push({ label: "Escuta online", ok: null, detail: "Diz agora: “Hello, how are you?”" });
+      push({ label: "Escuta online", ok: null, detail: "⏳ A ligar microfone… espera o sinal." });
       let err: ListenError | null = null;
-      const l = listen(lang, { onError: (e) => { err = e; }, maxMs: isMobileDevice() ? 9000 : 7000, silenceMs: 1200 });
+      const l = listen(lang, { onError: (e) => { err = e; }, onReady: (r) => { if (!r) return; out.pop(); push({ label: "Escuta online", ok: null, detail: "🟢 Pode falar agora: “Hello, how are you?”" }); }, maxMs: isMobileDevice() ? 9000 : 7000, silenceMs: 1200 });
       const heard = await l.promise;
       out.pop();
       const e = err as ListenError | null;
